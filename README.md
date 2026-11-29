@@ -1,0 +1,92 @@
+# kdb-trade-quality
+
+Measures how well stock orders were executed, using tick data stored in KDB-X.
+Trade ticks are pulled once from Interactive Brokers and saved in a
+date-partitioned database, so the analysis runs with IBKR closed.
+
+**Status:** tick storage, VWAP and slippage calculations. Quotes, charts and an
+API are not built yet.
+
+## Setup
+
+Needs Python 3.11+ and a KDB-X licence (the free Community Edition works).
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+pytest
+```
+
+Only the backfill needs `ibapi`, which comes with the IBKR TWS API download.
+Tests that run q are skipped if no KDB-X licence is found.
+
+## Use
+
+```bash
+# 1. Save ticks (TWS or IB Gateway must be open with the API enabled)
+python -m tradequality.ib_backfill ANT --days 1 --start 09:30 --end 10:00
+
+# 2. Compare VWAP with and without special-price trades
+python -m tradequality.report ANT 2026-12-18
+```
+
+The default port is 7496 (live TWS). Use `--port 7497` for paper trading. IBKR
+returns 1,000 ticks per request and about 60 requests per 10 minutes, so pull
+short windows for busy stocks.
+
+```python
+# 3. Score orders (pandas DataFrames in, one row per order out)
+from tradequality import tca
+
+tca.open_db("db")
+day, sym = "2026-12-18", "ANT"
+tca.score(orders, fills, tca.trades(day, sym), tca.quotes(day, sym))
+```
+
+`orders` needs `orderid, sym, side, qty, arrival`; `fills` needs
+`orderid, time, price, size`. Times without a timezone are read as UTC.
+
+## How trades are measured
+
+| Measure | Definition |
+|---|---|
+| Arrival price | Mid quote just before the order arrived, or the last trade if there are no quotes |
+| Slippage (bps) | side × (average fill − arrival price) / arrival price × 10,000 |
+| VWAP (bps) | The same, against market VWAP from arrival to last fill |
+
+Side is +1 for a buy and −1 for a sell, so a positive number is always a cost.
+Orders with one fill get no VWAP comparison, because the window is too short to
+mean anything.
+
+## Data issue: special-price trades distort VWAP
+
+The first 15 minutes of ANT on 2026-12-18 have 99,604 trades.
+
+| | VWAP |
+|---|---|
+| All trades | 138.4570 |
+| Benchmark trades only | 138.5418 |
+
+The 6 bps gap comes from 11% of the volume: derivatively priced, contingent and
+average-price trades, whose prices were not set by the market at that moment.
+One of them is a single 500,000-share trade at 136.30. The benchmark leaves these
+out by sale-condition code (see `.tca.excl` in `tca.q`). They still count in
+official volume, so this is a choice about the benchmark, not a data correction.
+
+## Limits
+
+- IBKR ticks are stamped to the second. The arrival price therefore only uses
+  quotes and trades from earlier seconds, to avoid looking ahead.
+- Market impact is not modelled.
+
+## Layout
+
+```
+tradequality/ib_backfill.py   pulls ticks from IBKR
+tradequality/kdbstore.py      saves one symbol-day into the database
+tradequality/tca.q            VWAP and slippage, in q
+tradequality/tca.py           Python access to tca.q
+tradequality/report.py        VWAP comparison command
+tests/reference.py            separate pandas version used to check the q code
+db/<date>/trade/              sym (p#), time (UTC), price, size, exch, cond
+```

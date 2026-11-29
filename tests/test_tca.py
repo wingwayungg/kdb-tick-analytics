@@ -1,0 +1,131 @@
+"""Hand-worked cases, run against both the q code and the pandas reference.
+The q runs are skipped if no KDB-X licence is found."""
+import numpy as np
+import pandas as pd
+import pykx as kx
+import pytest
+
+import reference
+from tradequality import tca
+
+needs_q = pytest.mark.skipif(not kx.licensed, reason="needs a KDB-X licence")
+DAY = pd.Timestamp("2026-12-18 14:30:00")
+
+
+def at(sec):
+    return DAY + pd.Timedelta(seconds=sec)
+
+
+def trades(rows):
+    df = pd.DataFrame(rows, columns=["sec", "price", "size", "cond"])
+    return df.assign(sym="ANT", time=df["sec"].map(at))
+
+
+def quotes(rows):
+    df = pd.DataFrame(rows, columns=["sec", "bid", "ask"])
+    return df.assign(sym="ANT", time=df["sec"].map(at))
+
+
+def order(side, sec, qty=100, sym="ANT"):
+    return pd.DataFrame([{"orderid": 1, "sym": sym, "side": side, "qty": qty, "arrival": at(sec)}])
+
+
+def fills(rows):
+    df = pd.DataFrame(rows, columns=["sec", "price", "size"])
+    return df.assign(orderid=1, time=df["sec"].map(at))
+
+
+TAPE = trades([
+    (0, 99.0, 100, ""),
+    (10, 100.0, 100, "   I"),
+    (11, 50.0, 100000, " 4 W"),   # average-price print: must not count
+    (12, 102.0, 300, " F  "),
+    (20, 200.0, 100, ""),         # after the last fill
+])
+
+
+@pytest.fixture(params=["pandas", pytest.param("q", marks=needs_q)])
+def impl(request):
+    return tca if request.param == "q" else reference
+
+
+def test_compare_drops_excluded_conditions(impl):
+    r = impl.compare(TAPE)
+    assert r["volume"] == 100600 and r["cleanvolume"] == 600
+    assert r["clean"] == pytest.approx((9900 + 10000 + 30600 + 20000) / 600)
+
+
+def test_buy_cost_is_positive(impl):
+    # arrival mid 100; fills average 100.75; VWAP 10s-12s = (100*100+102*300)/400 = 101.5
+    r = impl.score(order("buy", 10), fills([(10, 100.0, 50), (12, 101.5, 50)]),
+                   TAPE, quotes([(5, 99.9, 100.1)])).iloc[0]
+    assert r["arrsrc"] == "mid"
+    assert r["arrpx"] == pytest.approx(100.0)
+    assert r["slipbps"] == pytest.approx(75.0)
+    assert r["cost"] == pytest.approx(75.0)
+    assert r["vwap"] == pytest.approx(101.5)
+    assert r["vwapbps"] == pytest.approx(1e4 * (100.75 - 101.5) / 101.5)
+
+
+def test_sell_sign_is_flipped(impl):
+    r = impl.score(order("sell", 10), fills([(10, 99.5, 100)]),
+                   TAPE, quotes([(5, 99.9, 100.1)])).iloc[0]
+    assert r["slipbps"] == pytest.approx(50.0)
+
+
+def test_single_fill_has_no_vwap(impl):
+    r = impl.score(order("buy", 10), fills([(12, 101.0, 100)]), TAPE).iloc[0]
+    assert np.isnan(r["vwap"]) and np.isnan(r["vwapbps"])
+
+
+def test_no_quotes_uses_last_clean_trade(impl):
+    r = impl.score(order("buy", 12), fills([(12, 101.0, 100)]), TAPE).iloc[0]
+    assert r["arrsrc"] == "last_trade"
+    assert r["arrpx"] == pytest.approx(100.0)   # not the 50.0 average-price print
+
+
+def test_quote_in_arrival_second_is_not_used(impl):
+    r = impl.score(order("buy", 10.5), fills([(12, 101.0, 100)]), TAPE,
+                   quotes([(5, 99.9, 100.1), (10, 109.9, 110.1)])).iloc[0]
+    assert r["arrpx"] == pytest.approx(100.0)
+
+
+def test_crossed_and_empty_quotes_are_ignored(impl):
+    r = impl.score(order("buy", 10), fills([(12, 101.0, 100)]), TAPE,
+                   quotes([(5, 99.9, 100.1), (6, 101.0, 100.0), (7, 0.0, 100.0)])).iloc[0]
+    assert r["arrpx"] == pytest.approx(100.0)
+
+
+def test_other_symbols_do_not_leak_in(impl):
+    r = impl.score(order("buy", 10, sym="XYZ"), fills([(10, 5.0, 50), (12, 5.0, 50)]), TAPE).iloc[0]
+    assert r["arrsrc"] == "none"
+    assert np.isnan(r["slipbps"]) and np.isnan(r["vwap"])
+
+
+def test_bad_side_is_rejected(impl):
+    with pytest.raises(Exception, match="side must be buy or sell"):
+        impl.score(order("BUY", 10), fills([(10, 100.0, 100)]), TAPE)
+
+
+@needs_q
+def test_q_matches_reference_on_random_data():
+    rng = np.random.default_rng(7)
+    n, syms = 5000, np.array(["AAA", "BBB", "CCC"])
+    secs = lambda k, hi=3600: np.sort(rng.integers(0, hi, k))
+    t = pd.DataFrame({"sym": rng.choice(syms, n), "time": [at(int(s)) for s in secs(n)],
+                      "price": 100 + rng.normal(0, 1, n).round(2), "size": rng.integers(1, 500, n),
+                      "cond": rng.choice(["", "   I", " F  ", " 4 W", " 7 V"], n)})
+    mid = 100 + rng.normal(0, 1, n).round(2)
+    q = pd.DataFrame({"sym": rng.choice(syms, n), "time": [at(int(s)) for s in secs(n)],
+                      "bid": mid - 0.01, "ask": mid + rng.choice([0.01, -0.05], n)})
+    o = pd.DataFrame({"orderid": range(1, 41), "sym": rng.choice(syms, 40),
+                      "side": rng.choice(["buy", "sell"], 40), "qty": 100,
+                      "arrival": [at(float(s)) for s in rng.uniform(0, 3000, 40)]})
+    f = pd.DataFrame([{"orderid": r.orderid, "time": r.arrival + pd.Timedelta(seconds=30 * k),
+                       "price": 100 + rng.normal(), "size": int(rng.integers(1, 50))}
+                      for r in o.itertuples() for k in range(rng.integers(0, 5))])
+    got, want = tca.score(o, f, t, q), reference.score(o, f, t, q)
+    assert list(got["arrsrc"].astype(str)) == list(want["arrsrc"])
+    filled = want["avgpx"].notna()
+    for c in ["avgpx", "arrpx", "vwap", "slipbps", "vwapbps", "cost"]:
+        np.testing.assert_allclose(got.loc[filled, c].astype(float), want.loc[filled, c], rtol=1e-9, err_msg=c)

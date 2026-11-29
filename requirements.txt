@@ -1,0 +1,4 @@
+pandas
+pykx
+pytest
+# ibapi: install from the IBKR TWS API download (the PyPI version is out of date)

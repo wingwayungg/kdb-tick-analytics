@@ -1,0 +1,54 @@
+"""Plain pandas version of .tca.score, written separately so the tests can
+check the q code against it. Slow on purpose: one order at a time."""
+import numpy as np
+import pandas as pd
+
+EXCLUDED = set("47VWBCNRHPMQ")
+
+
+def is_clean(cond):
+    return not (set(cond) & EXCLUDED)
+
+
+def compare(t):
+    c = t[t["cond"].map(is_clean)]
+    vwap = lambda x: (x["price"] * x["size"]).sum() / x["size"].sum()
+    return {"raw": vwap(t), "clean": vwap(c),
+            "volume": int(t["size"].sum()), "cleanvolume": int(c["size"].sum())}
+
+
+def score(orders, fills, t, qt=None):
+    t = t[t["cond"].map(is_clean)].sort_values(["sym", "time"], kind="stable")
+    if qt is not None:
+        qt = qt[(qt["bid"] > 0) & (qt["ask"] >= qt["bid"])]
+        qt = qt.sort_values(["sym", "time"], kind="stable")
+    out = []
+    for o in orders.itertuples():
+        if o.side not in ("buy", "sell"):
+            raise ValueError("side must be buy or sell")
+        sign = 1 if o.side == "buy" else -1
+        f = fills[fills["orderid"] == o.orderid]
+        avgpx = (f["price"] * f["size"]).sum() / f["size"].sum() if len(f) else np.nan
+        start = o.arrival.floor("s")
+
+        arrpx, src = np.nan, "none"
+        before = t[(t["sym"] == o.sym) & (t["time"] < start)]
+        if len(before):
+            arrpx, src = before["price"].iloc[-1], "last_trade"
+        if qt is not None:
+            q = qt[(qt["sym"] == o.sym) & (qt["time"] < start)]
+            if len(q):
+                arrpx, src = (q["bid"].iloc[-1] + q["ask"].iloc[-1]) / 2, "mid"
+
+        vwap = np.nan
+        if len(f) > 1:
+            w = t[(t["sym"] == o.sym) & t["time"].between(start, f["time"].max())]
+            if len(w):
+                vwap = (w["price"] * w["size"]).sum() / w["size"].sum()
+        out.append({
+            "orderid": o.orderid, "avgpx": avgpx, "arrpx": arrpx, "arrsrc": src, "vwap": vwap,
+            "slipbps": 1e4 * sign * (avgpx - arrpx) / arrpx,
+            "vwapbps": 1e4 * sign * (avgpx - vwap) / vwap,
+            "cost": sign * f["size"].sum() * (avgpx - arrpx),
+        })
+    return pd.DataFrame(out)
