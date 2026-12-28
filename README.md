@@ -107,6 +107,15 @@ Times need a time zone. There is no authentication, so it only listens on this
 machine. Results from real ticks should not be served publicly unless the data
 licence allows it.
 
+The hosted copy (`Dockerfile`, `fly.toml`) is private, with no public IP. It
+serves made-up ticks only and runs the live replay below beside the API, so
+`/positions` and `/bars` answer there too. Deploy it with the licence set once as
+a Fly secret, `KDB_LICENSE_B64`:
+
+```bash
+fly deploy --ha=false --no-public-ips
+```
+
 ## Live replay
 
 A saved window is played back through a tickerplant into a real-time database,

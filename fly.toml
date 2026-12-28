@@ -1,5 +1,5 @@
-# The trade-quality API, private to the Fly organization: deploy it with no
-# public IP (see `fly ips list`), because it has no authentication.
+# The trade-quality API and live replay, private to the Fly organization: deploy
+# it with no public IP (see `fly ips list`), because it has no authentication.
 app = "trade-quality-api-yung"
 primary_region = "iad"
 
