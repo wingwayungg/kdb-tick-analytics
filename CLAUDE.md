@@ -13,7 +13,7 @@ python -m tradequality.report ANT 2026-12-18              # expect 138.4570 (all
 python -m tradequality.ib_backfill ANT --days 1 --start 09:30 --end 10:00   # needs TWS open
 ```
 
-A run with skipped tests has not checked the q code. Look for "21 passed".
+A run with skipped tests has not checked the q code. Look for "22 passed".
 
 ## How it fits together
 

@@ -1,4 +1,6 @@
 """Saving, re-saving and adding a second symbol to the same day."""
+from pathlib import Path
+
 import pandas as pd
 import pykx as kx
 import pytest
@@ -26,3 +28,12 @@ def test_two_symbols_share_a_day(tmp_path, monkeypatch):
     assert list(a["price"]) == [11.0] * 2 and set(a["exch"].astype(str)) == {"ARCA"}
     assert list(b["price"]) == [20.0] * 4 and set(b["exch"].astype(str)) == {"NYSE"}
     assert len(tca.quotes("2026-12-18", "AAA")) == 0
+
+
+def test_relative_db_path_works_for_several_days(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert save_day("db", "2026-12-18", "AAA", ticks(10.0, 2, "IEX")) == 2
+    assert save_day("db", "2026-12-21", "AAA", ticks(11.0, 4, "IEX")) == 4
+    assert Path.cwd() == tmp_path.resolve()
+    assert not (tmp_path / "db" / "db").exists()
+

@@ -1,4 +1,5 @@
 """Save trade ticks into a date-partitioned KDB-X database (no IB needed)."""
+from contextlib import chdir
 from pathlib import Path
 
 import pandas as pd
@@ -10,7 +11,7 @@ import pykx as kx
 _Q_SAVE = r"""
 {[db;d;new]
   system "l ",db;
-  old:$[`trade in tables `.;
+  old:$[count key .Q.par[hsym `$db;d;`trade];
         update sym:value sym,exch:value exch,cond:value cond from
           delete date from select from trade where date=d, not sym in exec distinct sym from new;
         0#new];
@@ -38,5 +39,8 @@ def save_day(db, day, sym, df):
         "cond": df["cond"].astype(str),
     })
     # string columns arrive in q as symbols already
-    n = kx.q(_Q_SAVE)(kx.CharVector(str(db)), kx.DateAtom(pd.Timestamp(day).date()), kx.toq(new))
+    # "l db" in q moves the whole process into the db; move back afterwards, or the
+    # next relative path ("db" again) resolves inside it
+    with chdir(Path.cwd()):
+        n = kx.q(_Q_SAVE)(kx.CharVector(str(db)), kx.DateAtom(pd.Timestamp(day).date()), kx.toq(new))
     return int(n)
