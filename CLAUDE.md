@@ -54,14 +54,14 @@ A run with skipped tests has not checked the q code. Look for "53 passed".
 
 Build these in order. Each one should work and be tested before the next.
 
-1. **Quotes.** Code and tests are done (`ib_backfill --quotes`). Still to do: pull
-   them for each order, from about a minute before arrival to the last fill.
+1. **Quotes.** Done (`ib_backfill --quotes`). Pulled for the orders in
+   `orders.json`, from before arrival to the last fill; do the same for new ones.
 2. **Simulated orders.** Done (`python -m tradequality.simulate`, `.tca.sim`).
 3. **Charts.** Done (`python -m tradequality.charts`). The README image is made
    with `--demo` from synthetic ticks; redraw it if the charts change.
-4. **Data checks.** Done (`python -m tradequality.checks`, `.tca.check`). Still
-   to confirm: that paged downloads add no duplicates, by comparing a one-request
-   pull (`--db db_verify`) with the same minute in `db`.
+4. **Data checks.** Done (`python -m tradequality.checks`, `.tca.check`). Paged
+   downloads add no duplicates: a one-request pull of MSFT 2026-12-23 12:35-12:36,
+   across a page boundary, matched `db` row for row (543 rows, 78 repeats).
 5. **API.** Done (`python -m tradequality.api`). Endpoints are `async def` so
    q is only called from one thread; keep them that way.
 6. **Live side.** Replay a saved day through a tickerplant into an RDB, so it runs
