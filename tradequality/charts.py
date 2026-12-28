@@ -28,6 +28,10 @@ from tradequality.simulate import order_arg, run
 ET = ZoneInfo("America/New_York")
 COLOR = {"immediate": "#257de0", "TWAP": "#f47230"}   # fixed across all charts
 INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
+STYLE = {"font.size": 9, "text.color": INK, "axes.labelcolor": MUTED,
+         "xtick.color": MUTED, "ytick.color": MUTED, "axes.edgecolor": "#c2c2c2",
+         "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
+         "grid.color": GRID, "axes.axisbelow": True, "axes.titleweight": "bold"}
 
 
 def arrival(day, hhmm):
@@ -127,11 +131,7 @@ def draw(day, times, orders, out, heading, slices=10, every="1min"):
     if len(full) == 0:
         raise SystemExit("No order was fully filled: are quotes saved for these times?")
 
-    style = {"font.size": 9, "text.color": INK, "axes.labelcolor": MUTED,
-             "xtick.color": MUTED, "ytick.color": MUTED, "axes.edgecolor": "#c2c2c2",
-             "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
-             "grid.color": GRID, "axes.axisbelow": True, "axes.titleweight": "bold"}
-    with plt.rc_context(style):
+    with plt.rc_context(STYLE):
         fig, axes = plt.subplots(2, 2, figsize=(12, 8.5), layout="constrained")
         price_chart(axes[0, 0], day, arrival(day, times[0]), orders[0], slices, every)
         histogram(axes[0, 1], full)

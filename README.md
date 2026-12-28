@@ -35,6 +35,13 @@ image above:
 python -m tradequality.charts --demo
 ```
 
+Or step through it in a notebook, [demo.ipynb](demo.ipynb), also on synthetic ticks:
+
+```bash
+pip install notebook
+jupyter notebook demo.ipynb
+```
+
 ## Use
 
 ```bash
@@ -142,6 +149,7 @@ tradequality/charts.py        four charts in one image
 tradequality/checks.py        gaps, duplicates and bad quotes
 tradequality/synthetic.py     made-up ticks for the demo
 tradequality/report.py        VWAP comparison command
+demo.ipynb                    the analysis step by step, on synthetic ticks
 tests/reference.py            separate pandas version used to check the q code
 db/<date>/trade/              sym (p#), time (UTC), price, size, exch, cond
 db/<date>/quote/              sym (p#), time (UTC), bid, ask, bsize, asize
