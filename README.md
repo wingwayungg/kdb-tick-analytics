@@ -4,8 +4,8 @@ Measures how well stock orders were executed, using tick data stored in KDB-X.
 Trade ticks are pulled once from Interactive Brokers and saved in a
 date-partitioned database, so the analysis runs with IBKR closed.
 
-**Status:** tick storage, VWAP and slippage calculations. Quotes, charts and an
-API are not built yet.
+**Status:** trade and quote storage, VWAP and slippage calculations. Simulated
+orders, charts and an API are not built yet.
 
 ## Setup
 
@@ -26,13 +26,20 @@ Tests that run q are skipped if no KDB-X licence is found.
 # 1. Save ticks (TWS or IB Gateway must be open with the API enabled)
 python -m tradequality.ib_backfill ANT --days 1 --start 09:30 --end 10:00
 
+# Bid and ask quotes, for one date and several symbols
+python -m tradequality.ib_backfill AAPL MSFT --quotes --date 2026-12-23 --start 12:29 --end 12:40
+
 # 2. Compare VWAP with and without special-price trades
 python -m tradequality.report ANT 2026-12-18
 ```
 
 The default port is 7496 (live TWS). Use `--port 7497` for paper trading. IBKR
 returns 1,000 ticks per request and about 60 requests per 10 minutes, so pull
-short windows for busy stocks.
+short windows for busy stocks. Quote requests count twice against that limit,
+and updates that change only the quoted size are not downloaded.
+
+A new pull replaces what is saved for that symbol between its first and last
+tick; other times on the same day are kept.
 
 ```python
 # 3. Score orders (pandas DataFrames in, one row per order out)
@@ -83,10 +90,11 @@ official volume, so this is a choice about the benchmark, not a data correction.
 
 ```
 tradequality/ib_backfill.py   pulls ticks from IBKR
-tradequality/kdbstore.py      saves one symbol-day into the database
+tradequality/kdbstore.py      saves trade or quote ticks into the database
 tradequality/tca.q            VWAP and slippage, in q
 tradequality/tca.py           Python access to tca.q
 tradequality/report.py        VWAP comparison command
 tests/reference.py            separate pandas version used to check the q code
 db/<date>/trade/              sym (p#), time (UTC), price, size, exch, cond
+db/<date>/quote/              sym (p#), time (UTC), bid, ask, bsize, asize
 ```

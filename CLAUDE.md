@@ -26,8 +26,11 @@ A run with skipped tests has not checked the q code. Look for "22 passed".
 
 ## Things that catch people out
 
-- `save_day` replaces the whole symbol-day. Pulling 10:00-10:30 after 09:30-10:00
-  for the same symbol and date deletes the first window.
+- `save_day` replaces a symbol's rows between the first and last new time and
+  keeps the rest, so what it is given must be complete within that span. It does
+  not remove duplicates, because identical ticks can be real.
+- Every date needs both `trade` and `quote`, even if empty, or queries across
+  dates fail. `save_day` fills them in; `.Q.chk` would copy only the latest date.
 - Loading a database in q (`\l db`) changes the working directory of the Python
   process too. Resolve paths before calling `tca.open_db`.
 - Times are UTC, but the partition date is the New York trading date.
@@ -51,12 +54,8 @@ A run with skipped tests has not checked the q code. Look for "22 passed".
 
 Build these in order. Each one should work and be tested before the next.
 
-1. **Quotes.** Pull `BID_ASK` ticks (`historicalTicksBidAsk`) from about a minute
-   before each order's arrival to its last fill. Save them as a `quote` table with
-   `sym, time, bid, ask, bsize, asize`; `.tca.quotes` already reads it if present.
-   `save_day` only writes `trade`, so give it a table name, and let it merge time
-   windows instead of replacing the day. Dates without quotes need an empty
-   `quote` table (`.Q.chk`), or queries across dates will fail.
+1. **Quotes.** Code and tests are done (`ib_backfill --quotes`). Still to do: pull
+   them for each order, from about a minute before arrival to the last fill.
 2. **Simulated orders.** Run the same order two ways: one immediate trade, and
    equal slices over time (TWAP). Buys fill at the ask and sells at the bid.
    Market impact is ignored; say so next to the results.
