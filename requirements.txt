@@ -1,5 +1,8 @@
+fastapi
+httpx
 matplotlib
 pandas
 pykx
 pytest
+uvicorn
 # ibapi: install from the IBKR TWS API download (the PyPI version is out of date)

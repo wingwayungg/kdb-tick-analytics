@@ -5,7 +5,7 @@ Trade and quote ticks are pulled once from Interactive Brokers and saved in a
 date-partitioned database, so the analysis runs with IBKR closed.
 
 **Status:** trade and quote storage, VWAP and slippage calculations, simulated
-orders, charts and data checks. An API is not built yet.
+orders, charts, data checks and a small HTTP API.
 
 ![Four charts of simulated orders on synthetic ticks](docs/synthetic-charts.png)
 
@@ -80,6 +80,32 @@ tca.score(orders, fills, tca.trades(day, sym), tca.quotes(day, sym))
 `orders` needs `orderid, sym, side, qty, arrival`; `fills` needs
 `orderid, time, price, size`. Times without a timezone are read as UTC.
 
+## HTTP API
+
+```bash
+python -m tradequality.api          # saved ticks in db/
+python -m tradequality.api --demo   # synthetic ticks, no IBKR needed
+```
+
+It listens on http://127.0.0.1:8100, with the request and response schemas at
+`/docs`.
+
+| Request | Returns |
+|---|---|
+| `GET /executions?symbol=NVDA&day=2026-12-23` | The simulated orders in `orders.json`, each run as one trade and as a TWAP. Both filters are optional. |
+| `POST /score` | Slippage and VWAP comparison for an order and fills you send |
+| `GET /health` | The dates and symbols with saved ticks |
+
+```bash
+curl -s -X POST http://127.0.0.1:8100/score -H 'content-type: application/json' \
+  -d '{"symbol":"NVDA","side":"buy","qty":40,"arrival":"2026-12-23T17:30:00Z",
+       "fills":[{"time":"2026-12-23T17:30:05Z","price":136.60,"size":40}]}'
+```
+
+Times need a time zone. There is no authentication, so it only listens on this
+machine. Results from real ticks should not be served publicly unless the data
+licence allows it.
+
 ## How trades are measured
 
 | Measure | Definition |
@@ -148,6 +174,8 @@ tradequality/simulate.py      simulated immediate and TWAP orders
 tradequality/charts.py        four charts in one image
 tradequality/checks.py        gaps, duplicates and bad quotes
 tradequality/synthetic.py     made-up ticks for the demo
+tradequality/api.py           HTTP API for broker-agent
+orders.json                   the simulated orders the API reports on
 tradequality/report.py        VWAP comparison command
 demo.ipynb                    the analysis step by step, on synthetic ticks
 tests/reference.py            separate pandas version used to check the q code

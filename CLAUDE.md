@@ -13,7 +13,7 @@ python -m tradequality.report ANT 2026-12-18              # expect 138.4570 (all
 python -m tradequality.ib_backfill ANT --days 1 --start 09:30 --end 10:00   # needs TWS open
 ```
 
-A run with skipped tests has not checked the q code. Look for "46 passed".
+A run with skipped tests has not checked the q code. Look for "51 passed".
 
 ## How it fits together
 
@@ -62,8 +62,8 @@ Build these in order. Each one should work and be tested before the next.
 4. **Data checks.** Done (`python -m tradequality.checks`, `.tca.check`). Still
    to confirm: that paged downloads add no duplicates, by comparing a one-request
    pull (`--db db_verify`) with the same minute in `db`.
-5. **API.** A small FastAPI service over `tca.score`. PyKX runs q inside the
-   process, so check its threading rules before using sync endpoints.
+5. **API.** Done (`python -m tradequality.api`). Endpoints are `async def` so
+   q is only called from one thread; keep them that way.
 6. **Live side.** Replay a saved day through a tickerplant into an RDB, so it runs
    at any hour without IBKR. Show real-time P&L by position, with one-minute bars
    (`xbar`) for the selected position.
@@ -71,5 +71,6 @@ Build these in order. Each one should work and be tested before the next.
    the HDB at end of day and compare row counts; write up one incident on a page
    (what broke, root cause, prevention).
 8. **broker-agent.** Add one tool to github.com/wingwayungg/broker-agent that calls
-   the API, such as "How good was my NVDA execution?". Its mock broker has one
-   hard-coded fill and does not store orders, so orders and fills live here.
+   the API, such as "How good was my NVDA execution?". Its mock broker has
+   hard-coded fills and does not store orders, so orders live in `orders.json`
+   here, and the API simulates their fills.

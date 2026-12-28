@@ -1,0 +1,5 @@
+[
+  {"orderid": 1, "symbol": "AAPL", "side": "buy", "qty": 150, "arrival": "2026-12-23T17:30:00Z"},
+  {"orderid": 2, "symbol": "MSFT", "side": "buy", "qty": 60, "arrival": "2026-12-23T17:30:00Z"},
+  {"orderid": 3, "symbol": "NVDA", "side": "buy", "qty": 40, "arrival": "2026-12-23T17:30:00Z"}
+]
