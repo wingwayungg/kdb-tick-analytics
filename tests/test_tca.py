@@ -129,3 +129,61 @@ def test_q_matches_reference_on_random_data():
     filled = want["avgpx"].notna()
     for c in ["avgpx", "arrpx", "vwap", "slipbps", "vwapbps", "cost"]:
         np.testing.assert_allclose(got.loc[filled, c].astype(float), want.loc[filled, c], rtol=1e-9, err_msg=c)
+
+
+# one quote five seconds before each slice; the second stamped at 10 must not be used
+BOOK = quotes([(5, 99.9, 100.1), (10, 109.9, 110.1), (65, 100.9, 101.1), (125, 101.9, 102.1)])
+
+
+def test_twap_slices_fill_at_the_far_side(impl):
+    f = impl.simulate(order("buy", 10, qty=10), BOOK, slices=3, every="60s")
+    assert list(f["time"]) == [at(10), at(70), at(130)]
+    assert list(f["price"]) == pytest.approx([100.1, 101.1, 102.1])   # ask
+    assert list(f["size"]) == [4, 3, 3]
+    f = impl.simulate(order("sell", 10, qty=10), BOOK, slices=3, every="60s")
+    assert list(f["price"]) == pytest.approx([99.9, 100.9, 101.9])    # bid
+
+
+def test_immediate_order_pays_half_the_spread(impl):
+    o = order("buy", 10)
+    f = impl.simulate(o, BOOK)
+    r = impl.score(o, f, TAPE, BOOK).iloc[0]
+    assert len(f) == 1 and r["arrpx"] == pytest.approx(100.0)
+    assert r["slipbps"] == pytest.approx(10.0)   # ask 100.1 against mid 100
+
+
+def test_fewer_shares_than_slices(impl):
+    f = impl.simulate(order("buy", 10, qty=2), BOOK, slices=3, every="60s")
+    assert list(f["size"]) == [1, 1]
+
+
+def test_no_fill_from_a_stale_or_missing_quote(impl):
+    assert len(impl.simulate(order("buy", 185), BOOK)) == 1   # quote 60s old
+    assert len(impl.simulate(order("buy", 186), BOOK)) == 0   # 61s old
+    assert len(impl.simulate(order("buy", 5), BOOK)) == 0     # nothing before it
+    assert len(impl.simulate(order("buy", 10, sym="XYZ"), BOOK)) == 0
+
+
+def test_simulation_rejects_a_bad_side(impl):
+    with pytest.raises(Exception, match="side must be buy or sell"):
+        impl.simulate(order("BUY", 10), BOOK)
+
+
+@needs_q
+def test_q_simulation_matches_reference_on_random_data():
+    rng = np.random.default_rng(11)
+    n, syms = 300, np.array(["AAA", "BBB", "CCC"])   # sparse, so some quotes are stale
+    mid = 100 + rng.normal(0, 1, n).round(2)
+    q = pd.DataFrame({"sym": rng.choice(syms, n),
+                      "time": [at(int(s)) for s in np.sort(rng.integers(0, 7200, n))],
+                      "bid": mid - 0.01, "ask": mid + rng.choice([0.01, -0.05], n)})
+    o = pd.DataFrame({"orderid": range(1, 31), "sym": rng.choice(syms, 30),
+                      "side": rng.choice(["buy", "sell"], 30), "qty": rng.integers(1, 40, 30),
+                      "arrival": [at(float(s)) for s in rng.uniform(0, 6000, 30)]})
+    got = tca.simulate(o, q, slices=8, every="45s")
+    want = reference.simulate(o, q, slices=8, every="45s")
+    assert 0 < len(want) < 8 * 30
+    assert list(got["orderid"]) == list(want["orderid"])
+    assert list(got["size"]) == list(want["size"])
+    np.testing.assert_allclose(got["price"], want["price"], rtol=1e-12)
+    assert (abs(got["time"] - want["time"].reset_index(drop=True)) < pd.Timedelta("1us")).all()

@@ -4,8 +4,8 @@ Measures how well stock orders were executed, using tick data stored in KDB-X.
 Trade ticks are pulled once from Interactive Brokers and saved in a
 date-partitioned database, so the analysis runs with IBKR closed.
 
-**Status:** trade and quote storage, VWAP and slippage calculations. Simulated
-orders, charts and an API are not built yet.
+**Status:** trade and quote storage, VWAP and slippage calculations, and
+simulated orders. Charts and an API are not built yet.
 
 ## Setup
 
@@ -28,6 +28,9 @@ python -m tradequality.ib_backfill ANT --days 1 --start 09:30 --end 10:00
 
 # Bid and ask quotes, for one date and several symbols
 python -m tradequality.ib_backfill AAPL MSFT --quotes --date 2026-12-23 --start 12:29 --end 12:40
+
+# Simulate orders two ways, one trade and a TWAP (needs trades and quotes)
+python -m tradequality.simulate 2026-12-23 12:30 AAPL:buy:150 MSFT:buy:60 NVDA:buy:40
 
 # 2. Compare VWAP with and without special-price trades
 python -m tradequality.report ANT 2026-12-18
@@ -65,6 +68,17 @@ Side is +1 for a buy and −1 for a sell, so a positive number is always a cost.
 Orders with one fill get no VWAP comparison, because the window is too short to
 mean anything.
 
+## Simulated orders
+
+No real orders are placed. Each order is run as one immediate trade and as a
+TWAP (equal slices, 10 one minute apart by default). Buys fill at the ask and
+sells at the bid, using the last quote from before the slice's second. A slice
+whose last quote is over 60 seconds old is not filled.
+
+An immediate order therefore costs half the quoted spread. A TWAP also gains or
+loses whatever the price does while it runs, so one window says little about
+which is better.
+
 ## Data issue: special-price trades distort VWAP
 
 The first 15 minutes of ANT on 2026-12-18 have 99,604 trades.
@@ -84,15 +98,17 @@ official volume, so this is a choice about the benchmark, not a data correction.
 
 - IBKR ticks are stamped to the second. The arrival price therefore only uses
   quotes and trades from earlier seconds, to avoid looking ahead.
-- Market impact is not modelled.
+- Market impact is not modelled, so simulated costs are lower than real ones.
+  A fill at a quote with the bid equal to the ask pays no spread at all.
 
 ## Layout
 
 ```
 tradequality/ib_backfill.py   pulls ticks from IBKR
 tradequality/kdbstore.py      saves trade or quote ticks into the database
-tradequality/tca.q            VWAP and slippage, in q
+tradequality/tca.q            VWAP, slippage and simulated fills, in q
 tradequality/tca.py           Python access to tca.q
+tradequality/simulate.py      simulated immediate and TWAP orders
 tradequality/report.py        VWAP comparison command
 tests/reference.py            separate pandas version used to check the q code
 db/<date>/trade/              sym (p#), time (UTC), price, size, exch, cond

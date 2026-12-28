@@ -69,3 +69,23 @@
     cost:sgn*filled*avgpx-arrpx
     from r
   }
+
+/ a simulated slice is not filled if the last quote is older than this, so an
+/ order outside the saved windows cannot fill at a quote from hours earlier
+.tca.maxage:0D00:01
+
+/ SIMULATED fills: each order's qty in n equal slices, `every apart, the first
+/ at arrival. Buys fill at the ask and sells at the bid, using the last quote
+/ stamped before the slice's second. Market impact is ignored.
+/   o: orderid sym side(buy|sell) qty arrival    qt: sym time bid ask
+.tca.sim:{[o;qt;n;every]
+  if[not all o[`side] in `buy`sell;'"side must be buy or sell"];
+  s:ungroup update k:count[o]#enlist til n from o;
+  / any remainder goes one share each to the first slices
+  s:update size:(qty div n)+k<qty mod n,filltime:arrival+k*every from s;
+  s:update time:(0D00:00:01 xbar filltime)-1 from s;
+  q:`sym`time xasc select sym,time,qtime:time,bid,ask from qt where bid>0,ask>=bid;
+  r:aj[`sym`time;s;q];
+  select orderid,time:filltime,price:?[side=`buy;ask;bid],size from r
+    where size>0,not null qtime,.tca.maxage>=(0D00:00:01 xbar filltime)-qtime
+  }

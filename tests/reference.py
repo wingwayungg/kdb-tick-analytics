@@ -17,6 +17,26 @@ def compare(t):
             "volume": int(t["size"].sum()), "cleanvolume": int(c["size"].sum())}
 
 
+def simulate(orders, qt, slices=1, every="1min"):
+    qt = qt[(qt["bid"] > 0) & (qt["ask"] >= qt["bid"])]
+    qt = qt.sort_values(["sym", "time"], kind="stable")
+    out = []
+    for o in orders.itertuples():
+        if o.side not in ("buy", "sell"):
+            raise ValueError("side must be buy or sell")
+        base, extra = divmod(o.qty, slices)
+        for k in range(slices):
+            size = base + (1 if k < extra else 0)
+            when = o.arrival + k * pd.Timedelta(every)
+            second = when.floor("s")
+            before = qt[(qt["sym"] == o.sym) & (qt["time"] < second)]
+            if not size or not len(before) or second - before["time"].iloc[-1] > pd.Timedelta("60s"):
+                continue
+            price = before["ask" if o.side == "buy" else "bid"].iloc[-1]
+            out.append({"orderid": o.orderid, "time": when, "price": price, "size": size})
+    return pd.DataFrame(out, columns=["orderid", "time", "price", "size"])
+
+
 def score(orders, fills, t, qt=None):
     t = t[t["cond"].map(is_clean)].sort_values(["sym", "time"], kind="stable")
     if qt is not None:

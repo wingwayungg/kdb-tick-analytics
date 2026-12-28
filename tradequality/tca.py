@@ -63,6 +63,17 @@ def compare(t):
     return _q(".tca.compare")(t).py()
 
 
+def simulate(orders, qt, slices=1, every="1min"):
+    """Simulated fills (orderid, time, price, size); see .tca.sim in tca.q.
+
+    slices=1 is one immediate trade; more slices is a TWAP.
+    """
+    if isinstance(qt, pd.DataFrame):
+        qt = _table(qt, ["sym", "time", "bid", "ask"])
+    o = _table(orders, ["orderid", "sym", "side", "qty", "arrival"])
+    return _q(".tca.sim")(o, qt, kx.LongAtom(slices), kx.TimespanAtom(pd.Timedelta(every).to_pytimedelta())).pd()
+
+
 def score(orders, fills, t, qt=None):
     """Slippage and VWAP comparison per order. See tca.q for the definitions.
 
