@@ -85,6 +85,7 @@ tca.score(orders, fills, tca.trades(day, sym), tca.quotes(day, sym))
 ```bash
 python -m tradequality.api          # saved ticks in db/
 python -m tradequality.api --demo   # synthetic ticks, no IBKR needed
+python -m tradequality.api --synthetic   # made-up ticks for the orders in orders.json
 ```
 
 It listens on http://127.0.0.1:8100, with the request and response schemas at

@@ -15,9 +15,10 @@ SYMBOLS = {"DEMOA": (50.0, 0.02), "DEMOB": (120.0, 0.04), "DEMOC": (300.0, 0.12)
 SECONDS = int(6.5 * 3600)
 
 
-def ticks(price, spread, rng):
+def ticks(price, spread, rng, day=DAY):
     """(trades, quotes) for one session, one of each per second."""
-    time = pd.date_range(f"{DAY} 14:30", periods=SECONDS, freq="s", tz="UTC")  # 09:30 New York
+    open_time = pd.Timestamp(f"{day} 09:30", tz="America/New_York").tz_convert("UTC")
+    time = pd.date_range(open_time, periods=SECONDS, freq="s")
     x = np.linspace(0, 1, SECONDS)
     wide = 1 + 3 * np.exp(-x / 0.05) + np.exp(-(1 - x) / 0.05)
     mid = price * np.exp(np.cumsum(rng.normal(0, 0.00004, SECONDS) * np.sqrt(wide)))
@@ -32,10 +33,10 @@ def ticks(price, spread, rng):
     return trades, quotes
 
 
-def make(db, symbols=SYMBOLS, seed=1):
-    """Write the synthetic day into the database at `db`."""
+def make(db, symbols=SYMBOLS, seed=1, day=DAY):
+    """Write one synthetic day into the database at `db`."""
     rng = np.random.default_rng(seed)
     for sym, (price, spread) in symbols.items():
-        trades, quotes = ticks(price, spread, rng)
-        save_day(db, DAY, sym, trades)
-        save_day(db, DAY, sym, quotes, "quote")
+        trades, quotes = ticks(price, spread, rng, day)
+        save_day(db, day, sym, trades)
+        save_day(db, day, sym, quotes, "quote")

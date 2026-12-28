@@ -4,7 +4,7 @@ import pykx as kx
 import pytest
 from fastapi.testclient import TestClient
 
-from tradequality.api import Order, create_app, load_orders
+from tradequality.api import Order, create_app, load_orders, make_synthetic
 from tradequality.kdbstore import save_day
 
 pytestmark = pytest.mark.skipif(not kx.licensed, reason="needs a KDB-X licence")
@@ -71,6 +71,15 @@ def test_score_rejects_bad_input(client):
     assert client.post("/score", json={**ok, "fills": []}).status_code == 422
     assert client.post("/score", json={**ok, "arrival": "2026-12-18T17:30:00"}).status_code == 422
     assert client.get("/health").json()["saved"] == [{"day": "2026-12-18", "symbol": "AAA"}]
+
+
+def test_synthetic_ticks_cover_the_orders(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    orders = load_orders()
+    make_synthetic(tmp_path / "db", orders)
+    body = TestClient(create_app(tmp_path / "db", orders, synthetic_ticks=True)).get("/executions").json()
+    assert body["synthetic_ticks"] is True
+    assert [r["filled"] for o in body["orders"] for r in o["results"]] == [150, 150, 60, 60, 40, 40]
 
 
 def test_committed_orders_file_is_valid():

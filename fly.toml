@@ -1,0 +1,25 @@
+# The trade-quality API, private to the Fly organization: deploy it with no
+# public IP (see `fly ips list`), because it has no authentication.
+app = "trade-quality-api-yung"
+primary_region = "iad"
+
+[build]
+
+[http_service]
+  internal_port = 8100
+  force_https = false
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "30s"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 1024

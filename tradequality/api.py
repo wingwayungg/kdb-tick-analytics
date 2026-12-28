@@ -2,6 +2,7 @@
 
     python -m tradequality.api            # saved ticks in db/
     python -m tradequality.api --demo     # synthetic ticks, safe to show
+    python -m tradequality.api --synthetic    # made-up ticks for orders.json, for hosting
 
 GET  /executions?symbol=NVDA&day=2026-12-23   how good the stored orders were
 POST /score                                   score an order and fills you send
@@ -116,6 +117,22 @@ def _new_york_day(time):
     return time.astimezone(ET).strftime("%Y-%m-%d")
 
 
+# Where the made-up prices start, near broker-agent's mock holdings:
+# symbol: (price, usual spread in dollars). Other symbols get DEFAULT_PRICE.
+HOSTED_PRICES = {"AAPL": (340.0, 0.04), "MSFT": (455.0, 0.10), "NVDA": (137.0, 0.02)}
+DEFAULT_PRICE = (100.0, 0.02)
+
+
+def make_synthetic(db, orders):
+    """Made-up ticks for every symbol and day in `orders`, so no market data is served."""
+    days = {}
+    for o in orders:
+        sym = o.symbol.upper()
+        days.setdefault(_new_york_day(o.arrival), {})[sym] = HOSTED_PRICES.get(sym, DEFAULT_PRICE)
+    for day, symbols in sorted(days.items()):
+        synthetic.make(db, symbols, day=day)
+
+
 def _number(x):
     """q nulls arrive as NaN, which JSON cannot carry."""
     return None if pd.isna(x) else round(float(x), 4)
@@ -195,18 +212,26 @@ def main():
     ap.add_argument("--db", default="db")
     ap.add_argument("--orders", default=ORDERS, help="JSON list of simulated orders")
     ap.add_argument("--demo", action="store_true", help="serve synthetic ticks and made-up orders")
+    ap.add_argument("--synthetic", action="store_true",
+                    help="serve made-up ticks for the orders in --orders")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="there is no authentication, so only widen this on a private network")
     ap.add_argument("--port", type=int, default=8100)
     a = ap.parse_args()
 
-    if a.demo:
+    if a.demo or a.synthetic:
+        orders = demo_orders() if a.demo else load_orders(a.orders)
         with tempfile.TemporaryDirectory() as tmp:
             db = Path(tmp) / "db"
-            synthetic.make(db)
-            app = create_app(db, demo_orders(), synthetic_ticks=True)
-            uvicorn.run(app, host="127.0.0.1", port=a.port)
+            if a.demo:
+                synthetic.make(db)
+            else:
+                make_synthetic(db, orders)
+            app = create_app(db, orders, synthetic_ticks=True)
+            uvicorn.run(app, host=a.host, port=a.port)
     else:
         orders = load_orders(a.orders)   # before create_app: q changes the directory
-        uvicorn.run(create_app(a.db, orders), host="127.0.0.1", port=a.port)
+        uvicorn.run(create_app(a.db, orders), host=a.host, port=a.port)
 
 
 if __name__ == "__main__":

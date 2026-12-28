@@ -1,0 +1,5 @@
+# What the hosted API needs: no IBKR, charts or tests.
+fastapi==0.169.1
+pandas==3.1.2
+pykx==4.2.0
+uvicorn==0.58.0

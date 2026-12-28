@@ -1,0 +1,8 @@
+# Send only what the Dockerfile copies, so tick data and licences never leave.
+*
+!requirements-server.txt
+!orders.json
+!tradequality
+!scripts/start-server.sh
+**/__pycache__
+**/*.lic
