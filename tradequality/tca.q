@@ -94,3 +94,33 @@
   select orderid,time:filltime,price:?[side=`buy;ask;bid],size from r
     where size>0,not null qtime,.tca.maxage>=(0D00:00:01 xbar filltime)-qtime
   }
+
+/ Data checks on one symbol-day of trades or quotes. Nothing is removed.
+/ A gap is more than .tca.maxage between one tick and the next. A duplicate is a
+/ row identical to an earlier one, which can be two real trades in one second.
+/ Quotes also get: crossed (bid over ask), locked (bid equals ask), and rows
+/ with no usable price.
+.tca.check:{[t]
+  s:asc t`time;
+  g:(1_s)-(-1_s);
+  r:`rows`start`end`gaps`maxgap`dups!(count t;first s;last s;sum g>.tca.maxage;
+    $[count g;max g;0Nn];(count t)-count distinct t);
+  if[`bid in cols t;
+    ok:(t[`bid]>0)&t[`ask]>0;
+    r,:`crossed`locked`badprice!(sum ok&t[`bid]>t`ask;sum ok&t[`bid]=t`ask;sum not ok)];
+  enlist r
+  }
+
+/ the two ticks either side of each gap
+.tca.gaplist:{[t]
+  s:asc t`time;
+  i:where .tca.maxage<(1_s)-(-1_s);
+  ([]start:s i;end:s 1+i)
+  }
+
+/ every date and symbol that has trades or quotes
+.tca.symdays:{[]
+  k:key select n:count i by date,sym from trade;
+  if[`quote in tables[]; k,:key select n:count i by date,sym from quote];
+  `date`sym xasc distinct update sym:value sym from k
+  }

@@ -17,6 +17,24 @@ def compare(t):
             "volume": int(t["size"].sum()), "cleanvolume": int(c["size"].sum())}
 
 
+def gaps(t):
+    s = t["time"].sort_values().reset_index(drop=True)
+    long = s.diff() > pd.Timedelta("60s")
+    return pd.DataFrame({"start": s.shift()[long].to_list(), "end": s[long].to_list()})
+
+
+def check(t):
+    s = t["time"].sort_values()
+    out = {"rows": len(t), "start": s.min(), "end": s.max(), "gaps": len(gaps(t)),
+           "maxgap": s.diff().max(), "dups": int(t.duplicated().sum())}
+    if "bid" in t:
+        ok = (t["bid"] > 0) & (t["ask"] > 0)
+        out.update(crossed=int((ok & (t["bid"] > t["ask"])).sum()),
+                   locked=int((ok & (t["bid"] == t["ask"])).sum()),
+                   badprice=int((~ok).sum()))
+    return out
+
+
 def simulate(orders, qt, slices=1, every="1min"):
     qt = qt[(qt["bid"] > 0) & (qt["ask"] >= qt["bid"])]
     qt = qt.sort_values(["sym", "time"], kind="stable")

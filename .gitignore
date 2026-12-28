@@ -1,0 +1,17 @@
+# market data (IBKR licence: do not publish)
+db/
+db_verify/
+charts/
+*.parquet
+*.csv
+
+# KX licence files
+*.lic
+
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+
+# private notes
+CLAUDE.local.md

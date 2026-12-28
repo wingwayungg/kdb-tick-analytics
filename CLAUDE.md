@@ -13,7 +13,7 @@ python -m tradequality.report ANT 2026-12-18              # expect 138.4570 (all
 python -m tradequality.ib_backfill ANT --days 1 --start 09:30 --end 10:00   # needs TWS open
 ```
 
-A run with skipped tests has not checked the q code. Look for "38 passed".
+A run with skipped tests has not checked the q code. Look for "46 passed".
 
 ## How it fits together
 
@@ -59,9 +59,9 @@ Build these in order. Each one should work and be tested before the next.
 2. **Simulated orders.** Done (`python -m tradequality.simulate`, `.tca.sim`).
 3. **Charts.** Done (`python -m tradequality.charts`). The README image is made
    with `--demo` from synthetic ticks; redraw it if the charts change.
-4. **Data checks.** Report time gaps, exact duplicates and crossed quotes per
-   symbol-day. Identical rows are common in one-second data and are often real
-   trades, so report them and do not delete them.
+4. **Data checks.** Done (`python -m tradequality.checks`, `.tca.check`). Still
+   to confirm: that paged downloads add no duplicates, by comparing a one-request
+   pull (`--db db_verify`) with the same minute in `db`.
 5. **API.** A small FastAPI service over `tca.score`. PyKX runs q inside the
    process, so check its threading rules before using sync endpoints.
 6. **Live side.** Replay a saved day through a tickerplant into an RDB, so it runs

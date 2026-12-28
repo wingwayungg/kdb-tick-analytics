@@ -5,7 +5,7 @@ Trade ticks are pulled once from Interactive Brokers and saved in a
 date-partitioned database, so the analysis runs with IBKR closed.
 
 **Status:** trade and quote storage, VWAP and slippage calculations, simulated
-orders and charts. An API is not built yet.
+orders, charts and data checks. An API is not built yet.
 
 ![Four charts of simulated orders on synthetic ticks](docs/synthetic-charts.png)
 
@@ -41,6 +41,9 @@ python -m tradequality.simulate 2026-12-23 12:30 AAPL:buy:150 MSFT:buy:60 NVDA:b
 # Charts: from your own data (saved in charts/, not in Git), or synthetic
 python -m tradequality.charts 2026-12-23 AAPL:buy:150 MSFT:buy:60 --times 12:30
 python -m tradequality.charts --demo
+
+# Data checks: time gaps, duplicate rows, crossed quotes per symbol-day
+python -m tradequality.checks
 
 # 2. Compare VWAP with and without special-price trades
 python -m tradequality.report ANT 2026-12-18
@@ -89,6 +92,18 @@ An immediate order therefore costs half the quoted spread. A TWAP also gains or
 loses whatever the price does while it runs, so one window says little about
 which is better.
 
+## Data checks
+
+`tradequality.checks` reports, and never deletes. A gap is more than 60 seconds
+with no tick; the database does not record the pulled windows, so the time
+between two windows shows as one too.
+
+On the first windows saved there were no gaps and no crossed quotes, but 7% to
+27% of trade rows repeat an earlier row exactly. With times stamped to the
+second, two small trades at one price on one exchange look the same, and about
+nine in ten repeats or more are trades of 100 shares or fewer. They are kept:
+deleting real trades would understate volume and could move VWAP.
+
 ## Data issue: special-price trades distort VWAP
 
 The first 15 minutes of ANT on 2026-12-18 have 99,604 trades.
@@ -120,6 +135,7 @@ tradequality/tca.q            VWAP, slippage and simulated fills, in q
 tradequality/tca.py           Python access to tca.q
 tradequality/simulate.py      simulated immediate and TWAP orders
 tradequality/charts.py        four charts in one image
+tradequality/checks.py        gaps, duplicates and bad quotes
 tradequality/synthetic.py     made-up ticks for the demo
 tradequality/report.py        VWAP comparison command
 tests/reference.py            separate pandas version used to check the q code

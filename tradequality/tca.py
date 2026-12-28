@@ -61,6 +61,29 @@ def clean(t):
     return _q(".tca.clean")(t)
 
 
+def _ticks(t):
+    if isinstance(t, pd.DataFrame):
+        t = _table(t, ["sym", "time", "bid", "ask", "bsize", "asize"] if "bid" in t
+                   else ["sym", "time", "price", "size", "cond"])
+    return t
+
+
+def check(t):
+    """Data checks for one symbol-day of trades or quotes, as a dict; see .tca.check."""
+    return _q(".tca.check")(_ticks(t)).pd().iloc[0].to_dict()
+
+
+def gaps(t):
+    """Start and end (UTC) of every gap in the ticks."""
+    return _q(".tca.gaplist")(_ticks(t)).pd()
+
+
+def symdays():
+    """(date, sym) for everything in the open database."""
+    r = _q(".tca.symdays")("::").pd()
+    return list(zip(pd.to_datetime(r["date"]).dt.strftime("%Y-%m-%d"), r["sym"].astype(str)))
+
+
 def compare(t):
     """VWAP and volume with and without the excluded sale conditions."""
     if isinstance(t, pd.DataFrame):
