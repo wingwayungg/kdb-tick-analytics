@@ -1,7 +1,7 @@
 # kdb-trade-quality
 
 Measures how well stock orders were executed, using tick data stored in KDB-X.
-Trade ticks are pulled once from Interactive Brokers and saved in a
+Trade and quote ticks are pulled once from Interactive Brokers and saved in a
 date-partitioned database, so the analysis runs with IBKR closed.
 
 **Status:** trade and quote storage, VWAP and slippage calculations, simulated
@@ -15,7 +15,8 @@ patterns are not findings about any market.*
 
 ## Setup
 
-Needs Python 3.11+ and a KDB-X licence (the free Community Edition works).
+Needs Python 3.11+ (check `python3 --version`) and a KDB-X licence (the free
+Community Edition works).
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
@@ -23,30 +24,32 @@ pip install -r requirements.txt
 pytest
 ```
 
-Only the backfill needs `ibapi`, which comes with the IBKR TWS API download.
-Tests that run q are skipped if no KDB-X licence is found.
+Only the backfill needs `ibapi`, which comes with the IBKR TWS API download; its
+tests are skipped without it. Tests that run q are skipped if no KDB-X licence
+is found.
+
+No IBKR account? This runs the whole analysis on made-up ticks and redraws the
+image above:
+
+```bash
+python -m tradequality.charts --demo
+```
 
 ## Use
 
 ```bash
-# 1. Save ticks (TWS or IB Gateway must be open with the API enabled)
-python -m tradequality.ib_backfill ANT --days 1 --start 09:30 --end 10:00
+# Save trades, then quotes (TWS or IB Gateway open with the API enabled)
+python -m tradequality.ib_backfill AAPL MSFT NVDA --date 2026-12-23 --start 12:29 --end 12:40
+python -m tradequality.ib_backfill AAPL MSFT NVDA --date 2026-12-23 --start 12:29 --end 12:40 --quotes
 
-# Bid and ask quotes, for one date and several symbols
-python -m tradequality.ib_backfill AAPL MSFT --quotes --date 2026-12-23 --start 12:29 --end 12:40
-
-# Simulate orders two ways, one trade and a TWAP (needs trades and quotes)
-python -m tradequality.simulate 2026-12-23 12:30 AAPL:buy:150 MSFT:buy:60 NVDA:buy:40
-
-# Charts: from your own data (saved in charts/, not in Git), or synthetic
-python -m tradequality.charts 2026-12-23 AAPL:buy:150 MSFT:buy:60 --times 12:30
-python -m tradequality.charts --demo
-
-# Data checks: time gaps, duplicate rows, crossed quotes per symbol-day
+# Check what was saved: time gaps, duplicate rows, crossed quotes
 python -m tradequality.checks
 
-# 2. Compare VWAP with and without special-price trades
-python -m tradequality.report ANT 2026-12-18
+# Run orders two ways, as one trade and as a TWAP
+python -m tradequality.simulate 2026-12-23 12:30 AAPL:buy:150 MSFT:buy:60 NVDA:buy:40
+
+# Chart them (saved in charts/, which is not in Git)
+python -m tradequality.charts 2026-12-23 AAPL:buy:150 MSFT:buy:60 NVDA:buy:40 --times 12:30
 ```
 
 The default port is 7496 (live TWS). Use `--port 7497` for paper trading. IBKR
@@ -57,8 +60,9 @@ and updates that change only the quoted size are not downloaded.
 A new pull replaces what is saved for that symbol between its first and last
 tick; other times on the same day are kept.
 
+To score your own orders and fills (pandas DataFrames in, one row per order out):
+
 ```python
-# 3. Score orders (pandas DataFrames in, one row per order out)
 from tradequality import tca
 
 tca.open_db("db")
@@ -106,7 +110,7 @@ deleting real trades would understate volume and could move VWAP.
 
 ## Data issue: special-price trades distort VWAP
 
-The first 15 minutes of ANT on 2026-12-18 have 99,604 trades.
+`python -m tradequality.report ANT 2026-12-18` makes this comparison. The first 15 minutes of ANT on 2026-12-18 have 99,604 trades.
 
 | | VWAP |
 |---|---|
