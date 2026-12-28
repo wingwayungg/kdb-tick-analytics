@@ -64,13 +64,14 @@ Build these in order. Each one should work and be tested before the next.
    across a page boundary, matched `db` row for row (543 rows, 78 repeats).
 5. **API.** Done (`python -m tradequality.api`). Endpoints are `async def` so
    q is only called from one thread; keep them that way.
-6. **Live side.** Replay a saved day through a tickerplant into an RDB, so it runs
+6. **broker-agent.** Done (`get_execution_quality` in
+   github.com/wingwayungg/broker-agent, only when `TRADE_QUALITY_URL` is set).
+   Its mock broker has hard-coded fills and does not store orders, so orders live
+   in `orders.json` here, and the API simulates their fills. The mock fills copy
+   the TWAP average prices, so update them if `orders.json` changes.
+7. **Live side.** Replay a saved day through a tickerplant into an RDB, so it runs
    at any hour without IBKR. Show real-time P&L by position, with one-minute bars
    (`xbar`) for the selected position.
-7. **Operations.** Recover the RDB from the tickerplant log after a crash; save to
+8. **Operations.** Recover the RDB from the tickerplant log after a crash; save to
    the HDB at end of day and compare row counts; write up one incident on a page
    (what broke, root cause, prevention).
-8. **broker-agent.** Add one tool to github.com/wingwayungg/broker-agent that calls
-   the API, such as "How good was my NVDA execution?". Its mock broker has
-   hard-coded fills and does not store orders, so orders live in `orders.json`
-   here, and the API simulates their fills.
