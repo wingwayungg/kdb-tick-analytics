@@ -56,6 +56,11 @@ def quotes(day, sym):
     return _q(".tca.quotes")(kx.DateAtom(pd.Timestamp(day).date()), kx.SymbolAtom(sym))
 
 
+def clean(t):
+    """The trades that count towards the benchmark (excluded conditions removed)."""
+    return _q(".tca.clean")(t)
+
+
 def compare(t):
     """VWAP and volume with and without the excluded sale conditions."""
     if isinstance(t, pd.DataFrame):

@@ -4,8 +4,14 @@ Measures how well stock orders were executed, using tick data stored in KDB-X.
 Trade ticks are pulled once from Interactive Brokers and saved in a
 date-partitioned database, so the analysis runs with IBKR closed.
 
-**Status:** trade and quote storage, VWAP and slippage calculations, and
-simulated orders. Charts and an API are not built yet.
+**Status:** trade and quote storage, VWAP and slippage calculations, simulated
+orders and charts. An API is not built yet.
+
+![Four charts of simulated orders on synthetic ticks](docs/synthetic-charts.png)
+
+*Synthetic ticks and simulated orders, to show what the tool produces. The prices
+are made up and the wider spreads near the open and close are built in, so the
+patterns are not findings about any market.*
 
 ## Setup
 
@@ -31,6 +37,10 @@ python -m tradequality.ib_backfill AAPL MSFT --quotes --date 2026-12-23 --start 
 
 # Simulate orders two ways, one trade and a TWAP (needs trades and quotes)
 python -m tradequality.simulate 2026-12-23 12:30 AAPL:buy:150 MSFT:buy:60 NVDA:buy:40
+
+# Charts: from your own data (saved in charts/, not in Git), or synthetic
+python -m tradequality.charts 2026-12-23 AAPL:buy:150 MSFT:buy:60 --times 12:30
+python -m tradequality.charts --demo
 
 # 2. Compare VWAP with and without special-price trades
 python -m tradequality.report ANT 2026-12-18
@@ -109,6 +119,8 @@ tradequality/kdbstore.py      saves trade or quote ticks into the database
 tradequality/tca.q            VWAP, slippage and simulated fills, in q
 tradequality/tca.py           Python access to tca.q
 tradequality/simulate.py      simulated immediate and TWAP orders
+tradequality/charts.py        four charts in one image
+tradequality/synthetic.py     made-up ticks for the demo
 tradequality/report.py        VWAP comparison command
 tests/reference.py            separate pandas version used to check the q code
 db/<date>/trade/              sym (p#), time (UTC), price, size, exch, cond

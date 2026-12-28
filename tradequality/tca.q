@@ -16,6 +16,12 @@
   u where not "b"$any each (string u) in\: .tca.excl
   }
 
+/ the trades left after removing the excluded conditions
+.tca.clean:{[t]
+  g:.tca.good t`cond;
+  select from t where cond in g
+  }
+
 / one symbol-day from the HDB, with enumerated columns turned into plain symbols
 .tca.trades:{[d;s]
   update sym:value sym,exch:value exch,cond:value cond from select from trade where date=d,sym=s
@@ -51,8 +57,7 @@
 / VWAP runs from arrival to last fill, only for orders with more than one fill.
 .tca.score:{[o;f;t;qt]
   if[not all o[`side] in `buy`sell;'"side must be buy or sell"];
-  g:.tca.good t`cond;
-  t:`sym`time xasc select from t where cond in g;
+  t:`sym`time xasc .tca.clean t;
   m:`sym`time xasc select sym,time,mid:0.5*bid+ask from qt where bid>0,ask>=bid;
   p:select sym,time,lasttrd:price from t;
   a:select avgpx:size wavg price,filled:sum size,nfills:count i,lastfill:max time by orderid from f;

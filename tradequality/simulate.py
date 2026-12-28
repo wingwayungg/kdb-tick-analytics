@@ -34,9 +34,10 @@ def run(day, arrival, orders, slices=10, every="1min"):
         if len(t) == 0 or len(qt) == 0:
             raise SystemExit(f"{sym} {day}: needs both trades and quotes saved")
         for strategy, n in (("immediate", 1), ("TWAP", slices)):
-            r = tca.score(o, tca.simulate(o, qt, n, every), t, qt).iloc[0]
+            fills = tca.simulate(o, qt, n, every)
+            r = tca.score(o, fills, t, qt).iloc[0]
             rows.append({"sym": sym, "side": side, "qty": qty, "strategy": strategy,
-                         "filled": 0 if pd.isna(r["filled"]) else int(r["filled"]),
+                         "filled": int(fills["size"].sum()),
                          **{c: r[c] for c in ("arrpx", "avgpx", "slipbps", "vwapbps", "cost")}})
     return pd.DataFrame(rows)
 

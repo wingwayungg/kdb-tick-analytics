@@ -13,7 +13,7 @@ python -m tradequality.report ANT 2026-12-18              # expect 138.4570 (all
 python -m tradequality.ib_backfill ANT --days 1 --start 09:30 --end 10:00   # needs TWS open
 ```
 
-A run with skipped tests has not checked the q code. Look for "37 passed".
+A run with skipped tests has not checked the q code. Look for "38 passed".
 
 ## How it fits together
 
@@ -57,8 +57,8 @@ Build these in order. Each one should work and be tested before the next.
 1. **Quotes.** Code and tests are done (`ib_backfill --quotes`). Still to do: pull
    them for each order, from about a minute before arrival to the last fill.
 2. **Simulated orders.** Done (`python -m tradequality.simulate`, `.tca.sim`).
-3. **Charts.** Price with fills and VWAP; slippage histogram; cost by time of day;
-   immediate against TWAP. Put one image in the README.
+3. **Charts.** Done (`python -m tradequality.charts`). The README image is made
+   with `--demo` from synthetic ticks; redraw it if the charts change.
 4. **Data checks.** Report time gaps, exact duplicates and crossed quotes per
    symbol-day. Identical rows are common in one-second data and are often real
    trades, so report them and do not delete them.
