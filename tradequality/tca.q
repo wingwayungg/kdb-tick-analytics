@@ -75,6 +75,21 @@
     from r
   }
 
+/ One row per strategy over many scored orders, weighted by value, so a large
+/ order counts for more than a small one.
+/   r: strategy filled arrpx cost vwap vwapbps
+/ slipbps is total cost over total value at arrival. vwapbps weights each order
+/ by its filled value at VWAP. An order with no value for a measure is left out
+/ of that measure: m marks the orders with a cost, v those with a VWAP.
+.tca.summary:{[r]
+  r:update m:not null cost,v:not null vwapbps from r;
+  a:select orders:sum m,filled:sum filled*m,cost:sum cost*m,notional:sum filled*arrpx*m,
+    vwaporders:sum v,vvalue:sum filled*vwap*v,weighted:sum vwapbps*filled*vwap*v
+    by strategy from r;
+  select strategy,orders,filled,cost:?[orders>0;cost;0n],slipbps:1e4*cost%notional,
+    vwaporders,vwapbps:weighted%vvalue from 0!a
+  }
+
 / a simulated slice is not filled if the last quote is older than this, so an
 / order outside the saved windows cannot fill at a quote from hours earlier
 .tca.maxage:0D00:01

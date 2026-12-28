@@ -55,6 +55,23 @@ def simulate(orders, qt, slices=1, every="1min"):
     return pd.DataFrame(out, columns=["orderid", "time", "price", "size"])
 
 
+def summary(results):
+    out = []
+    for strategy, g in results.groupby("strategy"):
+        a = g[g["cost"].notna()]
+        v = g[g["vwapbps"].notna()]
+        value = (a["filled"] * a["arrpx"]).sum()
+        weight = v["filled"] * v["vwap"]
+        out.append({
+            "strategy": strategy, "orders": len(a), "filled": int(a["filled"].sum()),
+            "cost": a["cost"].sum() if len(a) else np.nan,
+            "slipbps": 1e4 * a["cost"].sum() / value if len(a) else np.nan,
+            "vwaporders": len(v),
+            "vwapbps": (v["vwapbps"] * weight).sum() / weight.sum() if len(v) else np.nan,
+        })
+    return pd.DataFrame(out)
+
+
 def score(orders, fills, t, qt=None):
     t = t[t["cond"].map(is_clean)].sort_values(["sym", "time"], kind="stable")
     if qt is not None:

@@ -5,7 +5,7 @@ import pandas as pd
 import pykx as kx
 
 _TCA_Q = Path(__file__).with_name("tca.q").resolve()
-_SYMBOL_COLS = {"sym", "side", "cond", "exch"}
+_SYMBOL_COLS = {"sym", "side", "cond", "exch", "strategy"}
 _TIME_COLS = {"time", "arrival"}
 _loaded = False
 
@@ -30,7 +30,7 @@ def _table(df, cols):
             s = s.astype("datetime64[ns]")
         elif c in _SYMBOL_COLS:
             s = s.astype(object)
-        elif c in ("price", "bid", "ask"):
+        elif c in ("price", "bid", "ask", "arrpx", "cost", "vwap", "vwapbps"):
             s = s.astype("float64")
         else:
             s = s.astype("int64")
@@ -116,3 +116,9 @@ def score(orders, fills, t, qt=None):
     o = _table(orders, ["orderid", "sym", "side", "qty", "arrival"])
     f = _table(fills, ["orderid", "time", "price", "size"])
     return _q(".tca.score")(o, f, t, qt).pd()
+
+
+def summary(results):
+    """Value-weighted totals per strategy over many orders; see .tca.summary."""
+    r = _table(results, ["strategy", "filled", "arrpx", "cost", "vwap", "vwapbps"])
+    return _q(".tca.summary")(r).pd()

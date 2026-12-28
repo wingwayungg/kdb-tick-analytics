@@ -187,3 +187,24 @@ def test_q_simulation_matches_reference_on_random_data():
     assert list(got["size"]) == list(want["size"])
     np.testing.assert_allclose(got["price"], want["price"], rtol=1e-12)
     assert (abs(got["time"] - want["time"].reset_index(drop=True)) < pd.Timedelta("1us")).all()
+
+
+def test_summary_weights_by_value(impl):
+    nan = np.nan
+    r = pd.DataFrame(
+        [("immediate", 100, 100.0, 10.0, nan, nan),
+         ("immediate", 300, 200.0, -30.0, nan, nan),
+         ("immediate", 0, 50.0, nan, nan, nan),     # not filled: left out
+         ("TWAP", 100, 100.0, 20.0, 100.0, 10.0),
+         ("TWAP", 300, 200.0, 30.0, 200.0, -2.0),
+         ("none", 0, 50.0, nan, nan, nan)],
+        columns=["strategy", "filled", "arrpx", "cost", "vwap", "vwapbps"])
+    s = impl.summary(r).set_index("strategy")
+    # values at arrival are 10,000 and 60,000
+    imm, twap, none = s.loc["immediate"], s.loc["TWAP"], s.loc["none"]
+    assert imm["orders"] == 2 and imm["filled"] == 400 and imm["cost"] == pytest.approx(-20.0)
+    assert imm["slipbps"] == pytest.approx(-20 / 7)   # a plain mean would give +2.5
+    assert imm["vwaporders"] == 0 and np.isnan(imm["vwapbps"])
+    assert twap["cost"] == pytest.approx(50.0) and twap["slipbps"] == pytest.approx(50 / 7)
+    assert twap["vwaporders"] == 2 and twap["vwapbps"] == pytest.approx(-2 / 7)
+    assert none["orders"] == 0 and np.isnan(none["cost"]) and np.isnan(none["slipbps"])

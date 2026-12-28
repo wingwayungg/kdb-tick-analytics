@@ -38,6 +38,10 @@ def test_executions_by_symbol(client):
     # the ten slices fill at the same ask; market VWAP is 100
     assert twap["strategy"] == "TWAP" and twap["filled"] == 100
     assert twap["vwap_bps"] == 10.0
+    one, many = body["summary"]
+    assert one == {"strategy": "immediate", "orders": 1, "filled": 100, "cost": 10.0,
+                   "slippage_bps": 10.0, "vwap_orders": 0, "vwap_bps": None}
+    assert many["strategy"] == "TWAP" and many["vwap_orders"] == 1 and many["vwap_bps"] == 10.0
 
 
 def test_executions_without_ticks_says_so(client):
@@ -45,6 +49,7 @@ def test_executions_without_ticks_says_so(client):
     assert [o["symbol"] for o in orders] == ["AAA", "BBB"]
     assert orders[1]["results"] == [] and "No trades" in orders[1]["note"]
     assert client.get("/executions", params={"day": "2026-12-19"}).json()["orders"] == []
+    assert client.get("/executions", params={"symbol": "BBB"}).json()["summary"] == []
 
 
 def test_score_sent_fills(client):

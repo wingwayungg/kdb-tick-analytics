@@ -32,6 +32,11 @@ DEFINITIONS = (
     "arrival price (mid quote just before the order), vwap_bps against market VWAP from arrival "
     "to last fill (null for a single fill), cost is in dollars."
 )
+SUMMARY_DEFINITIONS = (
+    "summary has one row per strategy over the orders returned, weighted by value. The "
+    "strategies are alternative ways of running the same orders, so never add them together. "
+    "orders and vwap_orders count the orders behind slippage_bps and vwap_bps."
+)
 
 
 class Order(BaseModel):
@@ -71,10 +76,21 @@ class Execution(Order):
     note: str | None = None
 
 
+class Summary(BaseModel):
+    strategy: str
+    orders: int
+    filled: int
+    cost: float | None
+    slippage_bps: float | None
+    vwap_orders: int
+    vwap_bps: float | None
+
+
 class Executions(BaseModel):
     simulated: bool = True
     synthetic_ticks: bool
-    definitions: str = DEFINITIONS
+    definitions: str = f"{DEFINITIONS} {SUMMARY_DEFINITIONS}"
+    summary: list[Summary]
     orders: list[Execution]
 
 
@@ -111,6 +127,18 @@ def _result(row, strategy, filled):
                 vwap_bps=_number(row["vwapbps"]), cost=_number(row["cost"]))
 
 
+def _summary(runs):
+    """Totals over the orders in one response, listed in the order they were run."""
+    if not runs:
+        return []
+    rows = pd.concat(runs, ignore_index=True)
+    s = tca.summary(rows).set_index("strategy")
+    return [Summary(strategy=name, orders=int(r["orders"]), filled=int(r["filled"]),
+                    cost=_number(r["cost"]), slippage_bps=_number(r["slipbps"]),
+                    vwap_orders=int(r["vwaporders"]), vwap_bps=_number(r["vwapbps"]))
+            for name in rows["strategy"].unique() for r in [s.loc[name]]]
+
+
 def create_app(db, orders, synthetic_ticks=False):
     """Open the database here, on the caller's thread, then build the app."""
     tca.open_db(db)
@@ -128,7 +156,7 @@ def create_app(db, orders, synthetic_ticks=False):
         day: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}-\d{2}$",
                                          description="New York trading date")] = None,
     ) -> Executions:
-        found = []
+        found, runs = [], []
         for o in orders:
             sym, d = o.symbol.upper(), _new_york_day(o.arrival)
             if symbol and sym != symbol.upper() or day and d != day:
@@ -136,13 +164,15 @@ def create_app(db, orders, synthetic_ticks=False):
             results, note = [], None
             if (d, sym) in saved and len(tca.quotes(d, sym)) and len(tca.trades(d, sym)):
                 run = simulate.run(d, pd.Timestamp(o.arrival), [(sym, o.side, o.qty)])
+                runs.append(run)
                 results = [_result(r, r["strategy"], r["filled"]) for _, r in run.iterrows()]
                 if any(r["filled"] < o.qty for r in results):
                     note = "Not fully filled: no quote within 60s of a slice."
             else:
                 note = "No trades and quotes saved for this symbol and day."
             found.append(Execution(**o.model_dump(), results=results, note=note))
-        return Executions(synthetic_ticks=synthetic_ticks, orders=found)
+        return Executions(synthetic_ticks=synthetic_ticks, summary=_summary(runs),
+                          orders=found)
 
     @app.post("/score")
     async def score(req: ScoreRequest) -> Score:

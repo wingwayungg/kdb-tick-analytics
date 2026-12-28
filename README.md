@@ -92,7 +92,7 @@ It listens on http://127.0.0.1:8100, with the request and response schemas at
 
 | Request | Returns |
 |---|---|
-| `GET /executions?symbol=NVDA&day=2026-12-23` | The simulated orders in `orders.json`, each run as one trade and as a TWAP. Both filters are optional. |
+| `GET /executions?symbol=NVDA&day=2026-12-23` | The simulated orders in `orders.json`, each run as one trade and as a TWAP. Both filters are optional. `summary` totals them per strategy, weighted by value. |
 | `POST /score` | Slippage and VWAP comparison for an order and fills you send |
 | `GET /health` | The dates and symbols with saved ticks |
 

@@ -38,7 +38,7 @@ def run(day, arrival, orders, slices=10, every="1min"):
             r = tca.score(o, fills, t, qt).iloc[0]
             rows.append({"sym": sym, "side": side, "qty": qty, "strategy": strategy,
                          "filled": int(fills["size"].sum()),
-                         **{c: r[c] for c in ("arrpx", "avgpx", "slipbps", "vwapbps", "cost")}})
+                         **{c: r[c] for c in ("arrpx", "avgpx", "vwap", "slipbps", "vwapbps", "cost")}})
     return pd.DataFrame(rows)
 
 
@@ -58,7 +58,7 @@ def main():
 
     print(f"SIMULATED orders, {a.day} {a.time} New York. TWAP: {a.slices} slices, "
           f"{a.minutes:g} min apart.")
-    print(r.to_string(index=False, na_rep="-", formatters={
+    print(r.drop(columns="vwap").to_string(index=False, na_rep="-", formatters={
         "arrpx": "{:.3f}".format, "avgpx": "{:.3f}".format, "slipbps": "{:+.2f}".format,
         "vwapbps": "{:+.2f}".format, "cost": "{:+.2f}".format}))
     print("Positive slippage and cost are worse than the arrival price; vwapbps is against "
