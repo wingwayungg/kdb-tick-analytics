@@ -6,6 +6,8 @@
 
 GET  /executions?symbol=NVDA&day=2026-12-23   how good the stored orders were
 POST /score                                   score an order and fills you send
+GET  /positions                               live P&L, while tradequality.live runs
+GET  /bars?symbol=NVDA&n=10                   one-minute bars, the same
 GET  /health                                  see /docs for the schemas
 
 Every endpoint is `async def` on purpose: that runs it on the event loop's
@@ -13,12 +15,14 @@ thread, so q is only ever called from one thread, one request at a time.
 """
 import argparse
 import json
+import logging
 import tempfile
 from pathlib import Path
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+import pykx as kx
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, Field
@@ -102,6 +106,42 @@ class Score(Result):
     definitions: str = DEFINITIONS
 
 
+class Position(BaseModel):
+    symbol: str
+    quantity: int
+    avg_cost: float
+    price: float | None
+    market_value: float | None
+    unrealized_pnl: float | None
+    unrealized_pnl_pct: float | None
+
+
+class Positions(BaseModel):
+    simulated: bool = True
+    synthetic_ticks: bool
+    as_of: AwareDatetime | None = Field(description="replay time reached")
+    stale: bool = Field(description="the replay has sent nothing for 5 seconds")
+    positions: list[Position]
+
+
+class Bar(BaseModel):
+    time: AwareDatetime
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: int
+
+
+class Bars(BaseModel):
+    symbol: str
+    synthetic_ticks: bool
+    bars: list[Bar]
+
+
+STALE_AFTER = pd.Timedelta("5s")
+
+
 def demo_orders():
     """One made-up order per synthetic symbol, an hour after the open."""
     return [Order(orderid=i, symbol=sym, side=side, qty=qty, arrival=f"{synthetic.DAY}T15:30:00Z")
@@ -113,7 +153,7 @@ def load_orders(path=ORDERS):
     return [Order(**o) for o in json.loads(Path(path).read_text())]
 
 
-def _new_york_day(time):
+def new_york_day(time):
     return time.astimezone(ET).strftime("%Y-%m-%d")
 
 
@@ -128,7 +168,7 @@ def make_synthetic(db, orders):
     days = {}
     for o in orders:
         sym = o.symbol.upper()
-        days.setdefault(_new_york_day(o.arrival), {})[sym] = HOSTED_PRICES.get(sym, DEFAULT_PRICE)
+        days.setdefault(new_york_day(o.arrival), {})[sym] = HOSTED_PRICES.get(sym, DEFAULT_PRICE)
     for day, symbols in sorted(days.items()):
         synthetic.make(db, symbols, day=day)
 
@@ -156,7 +196,20 @@ def _summary(runs):
             for name in rows["strategy"].unique() for r in [s.loc[name]]]
 
 
-def create_app(db, orders, synthetic_ticks=False):
+def ask_rdb(port, *query):
+    """Query the live RDB, which only runs while tradequality.live does.
+
+    PyKX opens sockets on the main thread only. uvicorn runs `async def`
+    endpoints there; FastAPI's TestClient does not."""
+    try:
+        with kx.SyncQConnection(host="127.0.0.1", port=port, timeout=2) as h:
+            return h(*query)
+    except (OSError, kx.QError) as e:
+        logging.getLogger(__name__).warning("RDB on port %s: %s", port, e)
+        raise HTTPException(503, "No live data: is tradequality.live running?") from e
+
+
+def create_app(db, orders, synthetic_ticks=False, rdb_port=5011):
     """Open the database here, on the caller's thread, then build the app."""
     tca.open_db(db)
     saved = set(tca.symdays())
@@ -175,7 +228,7 @@ def create_app(db, orders, synthetic_ticks=False):
     ) -> Executions:
         found, runs = [], []
         for o in orders:
-            sym, d = o.symbol.upper(), _new_york_day(o.arrival)
+            sym, d = o.symbol.upper(), new_york_day(o.arrival)
             if symbol and sym != symbol.upper() or day and d != day:
                 continue
             results, note = [], None
@@ -193,7 +246,7 @@ def create_app(db, orders, synthetic_ticks=False):
 
     @app.post("/score")
     async def score(req: ScoreRequest) -> Score:
-        sym, d = req.symbol.upper(), _new_york_day(req.arrival)
+        sym, d = req.symbol.upper(), new_york_day(req.arrival)
         if (d, sym) not in saved or not len(t := tca.trades(d, sym)):
             raise HTTPException(404, f"No trades saved for {sym} on {d}")
         order = pd.DataFrame([{"orderid": 1, "sym": sym, "side": req.side,
@@ -203,6 +256,34 @@ def create_app(db, orders, synthetic_ticks=False):
         row = tca.score(order, fills, t, tca.quotes(d, sym)).iloc[0]
         return Score(**_result(row, "as sent", row["filled"]),
                      arrival_price_source=str(row["arrsrc"]), synthetic_ticks=synthetic_ticks)
+
+    @app.get("/positions")
+    async def positions() -> Positions:
+        r = ask_rdb(rdb_port, ".rdb.positions[]")
+        asof, age = r["asof"].pd(), r["age"].pd()
+        rows = r["positions"].pd()
+        return Positions(
+            synthetic_ticks=bool(r["synthetic"].py()),
+            as_of=None if pd.isna(asof) else asof.tz_localize("UTC"),
+            stale=bool(pd.isna(age) or age > STALE_AFTER),
+            positions=[Position(symbol=str(p["sym"]), quantity=int(p["qty"]),
+                                avg_cost=_number(p["avgcost"]), price=_number(p["price"]),
+                                market_value=_number(p["mktval"]),
+                                unrealized_pnl=_number(p["pnl"]),
+                                unrealized_pnl_pct=_number(p["pnlpct"]))
+                       for _, p in rows.iterrows()])
+
+    @app.get("/bars")
+    async def bars(symbol: Annotated[str, Query(pattern=SYMBOL)],
+                   n: Annotated[int, Query(ge=1, le=500)] = 10) -> Bars:
+        sym = symbol.upper()
+        rows = ask_rdb(rdb_port, ".rdb.bars", kx.SymbolAtom(sym), kx.LongAtom(n)).pd()
+        synthetic = ask_rdb(rdb_port, ".rdb.synthetic")
+        return Bars(symbol=sym, synthetic_ticks=bool(synthetic.py()),
+                    bars=[Bar(time=b["time"].tz_localize("UTC"),
+                              **{c: _number(b[c]) for c in ("open", "high", "low", "close")},
+                              volume=int(b["volume"]))
+                          for _, b in rows.iterrows()])
 
     return app
 
@@ -217,6 +298,7 @@ def main():
     ap.add_argument("--host", default="127.0.0.1",
                     help="there is no authentication, so only widen this on a private network")
     ap.add_argument("--port", type=int, default=8100)
+    ap.add_argument("--rdb-port", type=int, default=5011, help="the live RDB; see live.py")
     a = ap.parse_args()
 
     if a.demo or a.synthetic:
@@ -227,11 +309,11 @@ def main():
                 synthetic.make(db)
             else:
                 make_synthetic(db, orders)
-            app = create_app(db, orders, synthetic_ticks=True)
+            app = create_app(db, orders, synthetic_ticks=True, rdb_port=a.rdb_port)
             uvicorn.run(app, host=a.host, port=a.port)
     else:
         orders = load_orders(a.orders)   # before create_app: q changes the directory
-        uvicorn.run(create_app(a.db, orders), host=a.host, port=a.port)
+        uvicorn.run(create_app(a.db, orders, rdb_port=a.rdb_port), host=a.host, port=a.port)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ Trade and quote ticks are pulled once from Interactive Brokers and saved in a
 date-partitioned database, so the analysis runs with IBKR closed.
 
 **Status:** trade and quote storage, VWAP and slippage calculations, simulated
-orders, charts, data checks and a small HTTP API.
+orders, charts, data checks, a small HTTP API and a live replay.
 
 ![Four charts of simulated orders on synthetic ticks](docs/synthetic-charts.png)
 
@@ -107,6 +107,35 @@ Times need a time zone. There is no authentication, so it only listens on this
 machine. Results from real ticks should not be served publicly unless the data
 licence allows it.
 
+## Live replay
+
+A saved window is played back through a tickerplant into a real-time database,
+so the live side runs at any hour with IBKR closed.
+
+```
+live.py ──> tp.q (log, publish) ──> rdb.q ──> GET /positions, GET /bars
+```
+
+```bash
+python -m tradequality.live              # the saved ticks behind orders.json
+python -m tradequality.live --synthetic  # made-up ticks, safe to show
+python -m tradequality.api               # in a second terminal
+```
+
+`live.py` starts `tp.q` and `rdb.q` as q processes on this machine (ports 5010
+and 5011; `--q` if q is not at `~/.kx/bin/q`). It plays from a minute before the
+first order to ten minutes after, then starts again. The tickerplant logs each
+message to `tplog/`, which is not in Git because it holds ticks.
+
+`/positions` gives quantity, average cost, latest mid, market value and
+unrealized P&L per symbol; `/bars?symbol=NVDA&n=10` gives one-minute bars. Both
+answer 503 when no replay is running.
+
+The positions are the SIMULATED TWAP fills, all loaded at the start of each
+loop, so quantity and cost do not change. **Early in a loop the P&L therefore
+counts shares that are not bought until later on the replay clock.** Only buys
+are handled.
+
 ## How trades are measured
 
 | Measure | Definition |
@@ -176,6 +205,9 @@ tradequality/charts.py        four charts in one image
 tradequality/checks.py        gaps, duplicates and bad quotes
 tradequality/synthetic.py     made-up ticks for the demo
 tradequality/api.py           HTTP API for broker-agent
+tradequality/live.py          replays a saved window into the tickerplant
+tradequality/tp.q             tickerplant: logs and publishes each message
+tradequality/rdb.q            real-time database: positions and bars
 orders.json                   the simulated orders the API reports on
 tradequality/report.py        VWAP comparison command
 demo.ipynb                    the analysis step by step, on synthetic ticks

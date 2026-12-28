@@ -10,16 +10,19 @@ Private notes, if there are any, are in `CLAUDE.local.md` (not in Git).
 source .venv/bin/activate
 pytest                                                    # q tests are skipped without a KDB-X licence
 python -m tradequality.report ANT 2026-12-18              # expect 138.4570 (all) and 138.5418 (benchmark)
+python -m tradequality.live                               # replay into tp.q and rdb.q
 python -m tradequality.ib_backfill ANT --days 1 --start 09:30 --end 10:00   # needs TWS open
 ```
 
-A run with skipped tests has not checked the q code. Look for "53 passed".
+A run with skipped tests has not checked the q code. Look for "58 passed".
 
 ## How it fits together
 
 - `ib_backfill.py` knows IBKR and nothing about KDB. `kdbstore.py` knows KDB and
   nothing about IBKR. They meet at a DataFrame: `time, price, size, exch, cond`.
 - `tca.q` holds all the calculations. `tca.py` only converts types and calls it.
+- Live side: `live.py` publishes to `tp.q`, which feeds `rdb.q`; the API reads the
+  RDB. They are separate q processes, not the q inside PyKX.
 - `tests/reference.py` is a separate pandas version of `.tca.score`. When a
   definition changes, change both and work out the expected test values by hand.
   Do not copy values from the output of either version.
@@ -39,6 +42,9 @@ A run with skipped tests has not checked the q code. Look for "53 passed".
 - `.tca.excl` leaves out trades by sale-condition code. The same letter can mean
   different things on NYSE-listed and Nasdaq-listed stocks, so check the exchange
   code tables before adding one.
+- PyKX opens sockets on the main thread only, so the live endpoints work under
+  uvicorn but not under `TestClient`; their tests start a real API process.
+- Send q a DataFrame with a plain 0, 1, 2 index, or it arrives as a keyed table.
 - `ibapi` comes from the TWS API download. The PyPI version is too old.
 - KDB-X Community Edition limits: 16 GB RAM, 4 secondary threads and 16
   connections per process, on one machine.
@@ -69,9 +75,10 @@ Build these in order. Each one should work and be tested before the next.
    Its mock broker has hard-coded fills and does not store orders, so orders live
    in `orders.json` here, and the API simulates their fills. The mock fills copy
    the TWAP average prices, so update them if `orders.json` changes.
-7. **Live side.** Replay a saved day through a tickerplant into an RDB, so it runs
+7. **Live side.** Done (`python -m tradequality.live`). Replay a saved day through a tickerplant into an RDB, so it runs
    at any hour without IBKR. Show real-time P&L by position, with one-minute bars
-   (`xbar`) for the selected position.
+   (`xbar`) for the selected position. Seen through broker-agent's "Show my
+   positions"; bars are API only. All fills load at the start of a loop.
 8. **Operations.** Recover the RDB from the tickerplant log after a crash; save to
    the HDB at end of day and compare row counts; write up one incident on a page
    (what broke, root cause, prevention).

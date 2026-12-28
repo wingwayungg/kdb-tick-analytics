@@ -133,6 +133,22 @@
   ([]start:s i;end:s 1+i)
   }
 
+/ Open positions from fills, marked at each symbol's latest mid quote. Buys only.
+/   f: sym price size    qt: sym time bid ask
+.tca.positions:{[f;qt]
+  p:select qty:sum size,avgcost:size wavg price by sym from f;
+  m:select price:last 0.5*bid+ask by sym from `time xasc select from qt where bid>0,ask>=bid;
+  r:update mktval:qty*price from (0!p) lj m;
+  update pnl:mktval-qty*avgcost,pnlpct:100*(price-avgcost)%avgcost from r
+  }
+
+/ one-minute bars of symbol s, without the excluded conditions
+.tca.bars:{[t;s]
+  c:`time xasc .tca.clean select from t where sym=s;
+  0!select open:first price,high:max price,low:min price,close:last price,volume:sum size
+    by time:0D00:01 xbar time from c
+  }
+
 / every date and symbol that has trades or quotes
 .tca.symdays:{[]
   k:key select n:count i by date,sym from trade;
