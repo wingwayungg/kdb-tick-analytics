@@ -1,8 +1,9 @@
-# kdb-trade-quality
+# kdb-tick-analytics
 
-Measures how well stock orders were executed, using tick data stored in KDB-X.
-Trade and quote ticks are pulled once from Interactive Brokers and saved in a
-date-partitioned database, so the analysis runs with IBKR closed.
+Stores stock trade and quote ticks in KDB-X, replays them through a live
+tickerplant pipeline, and measures how well orders were executed. Ticks are pulled
+once from Interactive Brokers and saved in a date-partitioned database, so
+everything else runs with IBKR closed. The Python package is `tradequality`.
 
 **Status:** trade and quote storage, VWAP and slippage calculations, simulated
 orders, charts, data checks, a small HTTP API and a live replay.

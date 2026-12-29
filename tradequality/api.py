@@ -213,7 +213,7 @@ def create_app(db, orders, synthetic_ticks=False, rdb_port=5011):
     """Open the database here, on the caller's thread, then build the app."""
     tca.open_db(db)
     saved = set(tca.symdays())
-    app = FastAPI(title="Trade quality", description="Orders and fills are SIMULATED.")
+    app = FastAPI(title="KDB tick analytics", description="Orders and fills are SIMULATED.")
 
     @app.get("/health")
     async def health():
