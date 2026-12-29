@@ -27,6 +27,7 @@ from tradequality.simulate import order_arg, run
 
 ET = ZoneInfo("America/New_York")
 COLOR = {"immediate": "#257de0", "TWAP": "#f47230"}   # fixed across all charts
+UP, DOWN = "#089981", "#f23645"
 INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
 STYLE = {"font.size": 9, "text.color": INK, "axes.labelcolor": MUTED,
          "xtick.color": MUTED, "ytick.color": MUTED, "axes.edgecolor": "#c2c2c2",
@@ -79,6 +80,32 @@ def price_chart(ax, day, start, order, slices, every):
     ax.set_ylabel("Price ($)")
     ax.legend(fontsize=8, ncol=3, frameon=False, loc="upper center",
               bbox_to_anchor=(0.5, -0.07))
+
+
+def candles(ax, vol, bars):
+    """Hollow candles on `ax` and volume on `vol`, from the output of .tca.bars.
+
+    Hollow: closed above its open; filled: at or below. Green: closed at or above the
+    previous close; red: below. The first bar has none, so it uses its own open.
+    """
+    x = mdates.date2num(local(bars["time"]))
+    width = 0.7 / (24 * 60)   # of a minute, in days
+    before = bars["close"].shift().fillna(bars["open"])
+    colors = np.where(bars["close"] >= before, UP, DOWN)
+    low, high = bars[["open", "close"]].min(axis=1), bars[["open", "close"]].max(axis=1)
+    # two wicks, so that no line crosses a hollow body
+    ax.vlines(x, bars["low"], low, color=colors, lw=1)
+    ax.vlines(x, high, bars["high"], color=colors, lw=1)
+    ax.bar(x, high - low, width, bottom=low, edgecolor=colors, lw=1.2,
+           color=np.where(bars["close"] > bars["open"], "none", colors))
+    vol.bar(x, bars["volume"], width, color=colors, alpha=0.5)
+    ax.set_ylabel("Price ($)")
+    vol.set_ylabel("Volume")
+    # autoscaling follows the bodies and can cut off the lowest wicks
+    pad = 0.05 * (bars["high"].max() - bars["low"].min()) or 0.01
+    ax.set_ylim(bars["low"].min() - pad, bars["high"].max() + pad)
+    vol.xaxis.set_major_locator(mdates.AutoDateLocator())
+    vol.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))
 
 
 def histogram(ax, r):

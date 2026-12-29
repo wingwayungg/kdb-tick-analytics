@@ -115,10 +115,11 @@ def load(orders):
     return ticks, fills[["sym", "time", "side", "price", "size"]], start, end
 
 
-def replay(tp, ticks, fills, start, end, synthetic=False, speed=1.0):
+def replay(tp, ticks, fills, start, end, synthetic=False, speed=1.0, watch=None):
     """One loop: clear, publish the fills, then the ticks second by second.
 
     tp is an open connection to the tickerplant; speed 60 plays a minute a second.
+    watch, if given, is called with each second once its ticks are published.
     """
     tp("reset", kx.BooleanAtom(synthetic))
     tp("upd", kx.SymbolAtom("fill"), kx.toq(fills.reset_index(drop=True)))
@@ -131,6 +132,8 @@ def replay(tp, ticks, fills, start, end, synthetic=False, speed=1.0):
             if second in groups:
                 tp("upd", kx.SymbolAtom(name), kx.toq(groups[second]))
         tp("beat", kx.TimestampAtom(second.to_pydatetime()))
+        if watch:
+            watch(second)
         due += 1 / speed
         time.sleep(max(0, due - time.monotonic()))
 

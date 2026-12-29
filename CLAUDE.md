@@ -14,7 +14,7 @@ python -m tradequality.live                               # replay into tp.q and
 python -m tradequality.ib_backfill ANT --days 1 --start 09:30 --end 10:00   # needs TWS open
 ```
 
-A run with skipped tests has not checked the q code. Look for "58 passed".
+A run with skipped tests has not checked the q code. Look for "59 passed".
 
 ## How it fits together
 
@@ -79,6 +79,7 @@ Build these in order. Each one should work and be tested before the next.
    at any hour without IBKR. Show real-time P&L by position, with one-minute bars
    (`xbar`) for the selected position. Seen through broker-agent's "Show my
    positions"; bars are API only. All fills load at the start of a loop.
+   `live_demo.ipynb` shows it on synthetic ticks; rerun it if the live code changes.
 8. **Operations.** Recover the RDB from the tickerplant log after a crash; save to
    the HDB at end of day and compare row counts; write up one incident on a page
    (what broke, root cause, prevention).

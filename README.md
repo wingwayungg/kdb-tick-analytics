@@ -13,6 +13,12 @@ orders, charts, data checks, a small HTTP API and a live replay.
 are made up and the wider spreads near the open and close are built in, so the
 patterns are not findings about any market.*
 
+**Notebooks**, readable on GitHub with their output, both on synthetic ticks:
+
+- [live_demo.ipynb](live_demo.ipynb): an hour of ticks replayed through a tickerplant into
+  a real-time database, checked, then charted as one-minute candles
+- [demo.ipynb](demo.ipynb): simulated orders scored and charted step by step
+
 ## Setup
 
 Needs Python 3.11+ (check `python3 --version`) and a KDB-X licence (the free
@@ -35,11 +41,11 @@ image above:
 python -m tradequality.charts --demo
 ```
 
-Or step through it in a notebook, [demo.ipynb](demo.ipynb), also on synthetic ticks:
+Or run the notebooks. `live_demo.ipynb` also needs the q executable at `~/.kx/bin/q`:
 
 ```bash
 pip install notebook
-jupyter notebook demo.ipynb
+jupyter notebook
 ```
 
 ## Use
@@ -220,6 +226,7 @@ tradequality/rdb.q            real-time database: positions and bars
 orders.json                   the simulated orders the API reports on
 tradequality/report.py        VWAP comparison command
 demo.ipynb                    the analysis step by step, on synthetic ticks
+live_demo.ipynb               the live replay step by step, on synthetic ticks
 tests/reference.py            separate pandas version used to check the q code
 db/<date>/trade/              sym (p#), time (UTC), price, size, exch, cond
 db/<date>/quote/              sym (p#), time (UTC), bid, ask, bsize, asize

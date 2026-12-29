@@ -116,8 +116,11 @@ def test_replay_reaches_the_api(client, tmp_path):
     ticks = {"trade": trade_ticks().sort_values("time"), "quote": quote_ticks()}
     with live.servers(tp_port=tp_port, rdb_port=rdb_port, logdir=tmp_path / "log"), \
             kx.SyncQConnection(host="127.0.0.1", port=tp_port) as tp:
+        seen = []
         for _ in range(2):   # a second loop must not add to the first
-            live.replay(tp, ticks, fill_rows(), *at("14:30:00", "14:32:00"), speed=1000)
+            live.replay(tp, ticks, fill_rows(), *at("14:30:00", "14:32:00"), speed=1000,
+                        watch=seen.append)
+        assert len(seen) == 240 and seen[-1] == at("14:31:59")[0]
         tp("::")   # returns once the tickerplant has handled everything sent before
         body = api.get("/positions").json()
         assert body["simulated"] is True and body["synthetic_ticks"] is False
