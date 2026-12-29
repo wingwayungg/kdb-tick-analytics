@@ -25,7 +25,7 @@ much each order really cost.
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A["<b>Market data</b><br/>Interactive Brokers"] --> B[("<b>Database</b><br/>KDB-X")]
     B --> C["<b>Live replay</b><br/>q"]
     B --> D["<b>Order analysis</b><br/>q + Python"]
