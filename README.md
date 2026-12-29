@@ -14,7 +14,7 @@ much each order really cost.
 ## See the demos
 
 - 📈 **[Live market replay](live_market_replay.ipynb)**: an hour of trading streamed into a real-time database
-- 🔍 **[Order quality check](order_execution_quality.ipynb)**: were the orders filled at a good price?
+- 🔍 **[Order quality check](order_execution_quality.ipynb)**: VWAP and slippage explained, using one order
 
 *They open in your browser, with nothing to install.*
 

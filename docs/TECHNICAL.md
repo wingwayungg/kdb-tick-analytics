@@ -21,7 +21,8 @@ patterns are not findings about any market.*
 
 - [live_market_replay.ipynb](../live_market_replay.ipynb): an hour of ticks replayed through a tickerplant
   into a real-time database, checked, then charted as one-minute candles
-- [order_execution_quality.ipynb](../order_execution_quality.ipynb): simulated orders scored and charted step by step
+- [order_execution_quality.ipynb](../order_execution_quality.ipynb): VWAP and slippage
+  defined, then calculated in q for one simulated order
 
 ## Setup
 
