@@ -19,9 +19,9 @@ patterns are not findings about any market.*
 
 **Notebooks**, readable on GitHub with their output, both on synthetic ticks:
 
-- [live_demo.ipynb](../live_demo.ipynb): an hour of ticks replayed through a tickerplant into
-  a real-time database, checked, then charted as one-minute candles
-- [demo.ipynb](../demo.ipynb): simulated orders scored and charted step by step
+- [live_market_replay.ipynb](../live_market_replay.ipynb): an hour of ticks replayed through a tickerplant
+  into a real-time database, checked, then charted as one-minute candles
+- [order_execution_quality.ipynb](../order_execution_quality.ipynb): simulated orders scored and charted step by step
 
 ## Setup
 
@@ -45,7 +45,7 @@ image above:
 python -m tradequality.charts --demo
 ```
 
-Or run the notebooks. `live_demo.ipynb` also needs the q executable at `~/.kx/bin/q`:
+Or run the notebooks. `live_market_replay.ipynb` also needs the q executable at `~/.kx/bin/q`:
 
 ```bash
 pip install notebook
@@ -229,8 +229,8 @@ tradequality/tp.q             tickerplant: logs and publishes each message
 tradequality/rdb.q            real-time database: positions and bars
 orders.json                   the simulated orders the API reports on
 tradequality/report.py        VWAP comparison command
-demo.ipynb                    the analysis step by step, on synthetic ticks
-live_demo.ipynb               the live replay step by step, on synthetic ticks
+order_execution_quality.ipynb the analysis step by step, on synthetic ticks
+live_market_replay.ipynb    the live replay step by step, on synthetic ticks
 tests/reference.py            separate pandas version used to check the q code
 db/<date>/trade/              sym (p#), time (UTC), price, size, exch, cond
 db/<date>/quote/              sym (p#), time (UTC), bid, ask, bsize, asize

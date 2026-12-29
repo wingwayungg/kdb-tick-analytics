@@ -13,12 +13,12 @@ much each order really cost.
 
 ## See the demos
 
-- 📈 **[Live market replay](live_demo.ipynb)**: an hour of trading streamed into a real-time database
-- 🔍 **[Order quality check](demo.ipynb)**: were the orders filled at a good price?
+- 📈 **[Live market replay](live_market_replay.ipynb)**: an hour of trading streamed into a real-time database
+- 🔍 **[Order quality check](order_execution_quality.ipynb)**: were the orders filled at a good price?
 
 *They open in your browser, with nothing to install.*
 
-[![Stock price chart with one candle per minute](docs/live-candles.png)](live_demo.ipynb)
+[![Stock price chart with one candle per minute](docs/live-candles.png)](live_market_replay.ipynb)
 
 *Made-up prices, for demonstration.*
 
