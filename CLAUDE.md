@@ -1,7 +1,9 @@
 # CLAUDE.md
 
-Guidance for Claude Code in this repository. README.md has the setup, the
-definitions and the data finding; this file has what the code does not say.
+Guidance for Claude Code in this repository. docs/TECHNICAL.md has the setup,
+the definitions and the data finding; this file has what the code does not say.
+README.md is a one-screen overview for recruiters: keep it in plain English, and put
+technical detail in docs/TECHNICAL.md.
 Private notes, if there are any, are in `CLAUDE.local.md` (not in Git).
 
 ## Commands
@@ -63,8 +65,9 @@ Build these in order. Each one should work and be tested before the next.
 1. **Quotes.** Done (`ib_backfill --quotes`). Pulled for the orders in
    `orders.json`, from before arrival to the last fill; do the same for new ones.
 2. **Simulated orders.** Done (`python -m tradequality.simulate`, `.tca.sim`).
-3. **Charts.** Done (`python -m tradequality.charts`). The README image is made
-   with `--demo` from synthetic ticks; redraw it if the charts change.
+3. **Charts.** Done (`python -m tradequality.charts`). The image in
+   docs/TECHNICAL.md is made with `--demo` from synthetic ticks; redraw it if the
+   charts change.
 4. **Data checks.** Done (`python -m tradequality.checks`, `.tca.check`). Paged
    downloads add no duplicates: a one-request pull of MSFT 2026-12-23 12:35-12:36,
    across a page boundary, matched `db` row for row (543 rows, 78 repeats).
@@ -79,7 +82,8 @@ Build these in order. Each one should work and be tested before the next.
    at any hour without IBKR. Show real-time P&L by position, with one-minute bars
    (`xbar`) for the selected position. Seen through broker-agent's "Show my
    positions"; bars are API only. All fills load at the start of a loop.
-   `live_demo.ipynb` shows it on synthetic ticks; rerun it if the live code changes.
+   `live_demo.ipynb` shows it on synthetic ticks; rerun it if the live code changes,
+   and save its candle chart as `docs/live-candles.png` for the README.
 8. **Operations.** Recover the RDB from the tickerplant log after a crash; save to
    the HDB at end of day and compare row counts; write up one incident on a page
    (what broke, root cause, prevention).
