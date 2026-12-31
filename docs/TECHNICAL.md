@@ -9,13 +9,7 @@ once from Interactive Brokers and saved in a date-partitioned database, so
 everything else runs with IBKR closed. The Python package is `tradequality`.
 
 **Status:** trade and quote storage, VWAP and slippage calculations, simulated
-orders, charts, data checks, a small HTTP API and a live replay.
-
-![Four charts of simulated orders on synthetic ticks](synthetic-charts.png)
-
-*Synthetic ticks and simulated orders, to show what the tool produces. The prices
-are made up and the wider spreads near the open and close are built in, so the
-patterns are not findings about any market.*
+orders, data checks, a small HTTP API and a live replay.
 
 **Notebooks**, readable on GitHub with their output, both on synthetic ticks:
 
@@ -39,14 +33,8 @@ Only the backfill needs `ibapi`, which comes with the IBKR TWS API download; its
 tests are skipped without it. Tests that run q are skipped if no KDB-X licence
 is found.
 
-No IBKR account? This runs the whole analysis on made-up ticks and redraws the
-image above:
-
-```bash
-python -m tradequality.charts --demo
-```
-
-Or run the notebooks. `live_market_replay.ipynb` also needs the q executable at `~/.kx/bin/q`:
+No IBKR account? Run the notebooks, which use made-up ticks.
+`live_market_replay.ipynb` also needs the q executable at `~/.kx/bin/q`:
 
 ```bash
 pip install notebook
@@ -62,12 +50,6 @@ python -m tradequality.ib_backfill AAPL MSFT NVDA --date 2026-12-23 --start 12:2
 
 # Check what was saved: time gaps, duplicate rows, crossed quotes
 python -m tradequality.checks
-
-# Run orders two ways, as one trade and as a TWAP
-python -m tradequality.simulate 2026-12-23 12:30 AAPL:buy:150 MSFT:buy:60 NVDA:buy:40
-
-# Chart them (saved in charts/, which is not in Git)
-python -m tradequality.charts 2026-12-23 AAPL:buy:150 MSFT:buy:60 NVDA:buy:40 --times 12:30
 ```
 
 The default port is 7496 (live TWS). Use `--port 7497` for paper trading. IBKR
@@ -95,7 +77,6 @@ tca.score(orders, fills, tca.trades(day, sym), tca.quotes(day, sym))
 
 ```bash
 python -m tradequality.api          # saved ticks in db/
-python -m tradequality.api --demo   # synthetic ticks, no IBKR needed
 python -m tradequality.api --synthetic   # made-up ticks for the orders in orders.json
 ```
 
@@ -105,22 +86,14 @@ It listens on http://127.0.0.1:8100, with the request and response schemas at
 | Request | Returns |
 |---|---|
 | `GET /executions?symbol=NVDA&day=2026-12-23` | The simulated orders in `orders.json`, each run as one trade and as a TWAP. Both filters are optional. `summary` totals them per strategy, weighted by value. |
-| `POST /score` | Slippage and VWAP comparison for an order and fills you send |
 | `GET /health` | The dates and symbols with saved ticks |
 
-```bash
-curl -s -X POST http://127.0.0.1:8100/score -H 'content-type: application/json' \
-  -d '{"symbol":"NVDA","side":"buy","qty":40,"arrival":"2026-12-23T17:30:00Z",
-       "fills":[{"time":"2026-12-23T17:30:05Z","price":136.60,"size":40}]}'
-```
-
-Times need a time zone. There is no authentication, so it only listens on this
-machine. Results from real ticks should not be served publicly unless the data
+There is no authentication, so it only listens on this machine. Results from real ticks should not be served publicly unless the data
 licence allows it.
 
 The hosted copy (`Dockerfile`, `fly.toml`) is private, with no public IP. It
 serves made-up ticks only and runs the live replay below beside the API, so
-`/positions` and `/bars` answer there too. Deploy it with the licence set once as
+`/positions` answers there too. Deploy it with the licence set once as
 a Fly secret, `KDB_LICENSE_B64`:
 
 ```bash
@@ -133,7 +106,7 @@ A saved window is played back through a tickerplant into a real-time database,
 so the live side runs at any hour with IBKR closed.
 
 ```
-live.py ──> tp.q (log, publish) ──> rdb.q ──> GET /positions, GET /bars
+live.py ──> tp.q (log, publish) ──> rdb.q ──> GET /positions
 ```
 
 ```bash
@@ -148,8 +121,8 @@ first order to ten minutes after, then starts again. The tickerplant logs each
 message to `tplog/`, which is not in Git because it holds ticks.
 
 `/positions` gives quantity, average cost, latest mid, market value and
-unrealized P&L per symbol; `/bars?symbol=NVDA&n=10` gives one-minute bars. Both
-answer 503 when no replay is running.
+unrealized P&L per symbol. It answers 503 when no replay is running. The notebook
+asks `rdb.q` for its one-minute bars directly.
 
 The positions are the SIMULATED TWAP fills, all loaded at the start of each
 loop, so quantity and cost do not change. **Early in a loop the P&L therefore
@@ -193,7 +166,7 @@ deleting real trades would understate volume and could move VWAP.
 
 ## Data issue: special-price trades distort VWAP
 
-`python -m tradequality.report ANT 2026-12-18` makes this comparison. The first 15 minutes of ANT on 2026-12-18 have 99,604 trades.
+The first 15 minutes of ANT on 2026-12-18 have 99,604 trades.
 
 | | VWAP |
 |---|---|
@@ -221,7 +194,7 @@ tradequality/kdbstore.py      saves trade or quote ticks into the database
 tradequality/tca.q            VWAP, slippage and simulated fills, in q
 tradequality/tca.py           Python access to tca.q
 tradequality/simulate.py      simulated immediate and TWAP orders
-tradequality/charts.py        four charts in one image
+tradequality/charts.py        chart style and candles, for the notebooks
 tradequality/checks.py        gaps, duplicates and bad quotes
 tradequality/synthetic.py     made-up ticks for the demo
 tradequality/api.py           HTTP API for broker-agent
@@ -229,7 +202,6 @@ tradequality/live.py          replays a saved window into the tickerplant
 tradequality/tp.q             tickerplant: logs and publishes each message
 tradequality/rdb.q            real-time database: positions and bars
 orders.json                   the simulated orders the API reports on
-tradequality/report.py        VWAP comparison command
 order_execution_quality.ipynb the analysis step by step, on synthetic ticks
 live_market_replay.ipynb    the live replay step by step, on synthetic ticks
 tests/reference.py            separate pandas version used to check the q code

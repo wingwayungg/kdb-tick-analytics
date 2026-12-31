@@ -50,26 +50,6 @@ def test_executions_without_ticks_says_so(client):
     assert orders[1]["results"] == [] and "No trades" in orders[1]["note"]
     assert client.get("/executions", params={"day": "2026-12-19"}).json()["orders"] == []
     assert client.get("/executions", params={"symbol": "BBB"}).json()["summary"] == []
-
-
-def test_score_sent_fills(client):
-    r = client.post("/score", json={
-        "symbol": "AAA", "side": "sell", "qty": 100, "arrival": ARRIVAL,
-        # 12:30:00-05:00 style offsets must work: this is 17:30:10 UTC
-        "fills": [{"time": "2026-12-18T12:30:10-05:00", "price": 99.9, "size": 100}]})
-    assert r.status_code == 200
-    body = r.json()
-    assert body["slippage_bps"] == 10.0 and body["cost"] == 10.0
-    assert body["arrival_price_source"] == "mid" and body["vwap_bps"] is None
-
-
-def test_score_rejects_bad_input(client):
-    ok = {"symbol": "AAA", "side": "buy", "qty": 1, "arrival": ARRIVAL,
-          "fills": [{"time": ARRIVAL, "price": 100, "size": 1}]}
-    assert client.post("/score", json={**ok, "symbol": "BBB"}).status_code == 404
-    assert client.post("/score", json={**ok, "side": "short"}).status_code == 422
-    assert client.post("/score", json={**ok, "fills": []}).status_code == 422
-    assert client.post("/score", json={**ok, "arrival": "2026-12-18T17:30:00"}).status_code == 422
     assert client.get("/health").json()["saved"] == [{"day": "2026-12-18", "symbol": "AAA"}]
 
 

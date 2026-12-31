@@ -10,13 +10,6 @@ def is_clean(cond):
     return not (set(cond) & EXCLUDED)
 
 
-def compare(t):
-    c = t[t["cond"].map(is_clean)]
-    vwap = lambda x: (x["price"] * x["size"]).sum() / x["size"].sum()
-    return {"raw": vwap(t), "clean": vwap(c),
-            "volume": int(t["size"].sum()), "cleanvolume": int(c["size"].sum())}
-
-
 def gaps(t):
     s = t["time"].sort_values().reset_index(drop=True)
     long = s.diff() > pd.Timedelta("60s")

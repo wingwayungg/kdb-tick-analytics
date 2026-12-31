@@ -49,12 +49,6 @@ def impl(request):
     return tca if request.param == "q" else reference
 
 
-def test_compare_drops_excluded_conditions(impl):
-    r = impl.compare(TAPE)
-    assert r["volume"] == 100600 and r["cleanvolume"] == 600
-    assert r["clean"] == pytest.approx((9900 + 10000 + 30600 + 20000) / 600)
-
-
 def test_buy_cost_is_positive(impl):
     # arrival mid 100; fills average 100.75; VWAP 10s-12s = (100*100+102*300)/400 = 101.5
     r = impl.score(order("buy", 10), fills([(10, 100.0, 50), (12, 101.5, 50)]),

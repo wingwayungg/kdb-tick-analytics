@@ -105,7 +105,6 @@ def client(tmp_path, monkeypatch):
 def test_no_replay_is_503_and_the_rest_still_works(client):
     api, _ = client
     assert api.get("/positions").status_code == 503
-    assert api.get("/bars", params={"symbol": "AAA"}).status_code == 503
     assert api.get("/health").status_code == 200
 
 
@@ -130,8 +129,9 @@ def test_replay_reaches_the_api(client, tmp_path):
                      "market_value": 4200.0, "unrealized_pnl": 80.0,
                      "unrealized_pnl_pct": 1.9417}
         assert b["price"] is None
-        bars = api.get("/bars", params={"symbol": "aaa", "n": 1}).json()["bars"]
-        assert bars == [{"time": "2026-12-18T14:31:00Z", "open": 13.0, "high": 13.0,
+        with kx.SyncQConnection(host="127.0.0.1", port=rdb_port) as rdb:
+            bars = rdb(".rdb.bars", kx.SymbolAtom("AAA"), 1).pd().to_dict("records")
+        assert bars == [{"time": at("14:31:00")[0], "open": 13.0, "high": 13.0,
                          "low": 13.0, "close": 13.0, "volume": 5}]
         # the log holds one loop: the fills and each second that had ticks
         assert int(kx.q("{count get hsym x}", kx.SymbolAtom(str(tmp_path / "log" / "tp.log"))).py()) == 12

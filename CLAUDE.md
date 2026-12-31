@@ -11,12 +11,11 @@ Private notes, if there are any, are in `CLAUDE.local.md` (not in Git).
 ```bash
 source .venv/bin/activate
 pytest                                                    # q tests are skipped without a KDB-X licence
-python -m tradequality.report ANT 2026-12-18              # expect 138.4570 (all) and 138.5418 (benchmark)
 python -m tradequality.live                               # replay into tp.q and rdb.q
 python -m tradequality.ib_backfill ANT --days 1 --start 09:30 --end 10:00   # needs TWS open
 ```
 
-A run with skipped tests has not checked the q code. Look for "59 passed".
+A run with skipped tests has not checked the q code. Look for "55 passed".
 
 ## How it fits together
 
@@ -64,10 +63,8 @@ Build these in order. Each one should work and be tested before the next.
 
 1. **Quotes.** Done (`ib_backfill --quotes`). Pulled for the orders in
    `orders.json`, from before arrival to the last fill; do the same for new ones.
-2. **Simulated orders.** Done (`python -m tradequality.simulate`, `.tca.sim`).
-3. **Charts.** Done (`python -m tradequality.charts`). The image in
-   docs/TECHNICAL.md is made with `--demo` from synthetic ticks; redraw it if the
-   charts change.
+2. **Simulated orders.** Done (`simulate.run`, `.tca.sim`).
+3. **Charts.** Done, in the notebooks. `charts.py` holds the style and candles they share.
 4. **Data checks.** Done (`python -m tradequality.checks`, `.tca.check`). Paged
    downloads add no duplicates: a one-request pull of MSFT 2026-12-23 12:35-12:36,
    across a page boundary, matched `db` row for row (543 rows, 78 repeats).
@@ -81,7 +78,7 @@ Build these in order. Each one should work and be tested before the next.
 7. **Live side.** Done (`python -m tradequality.live`). Replay a saved day through a tickerplant into an RDB, so it runs
    at any hour without IBKR. Show real-time P&L by position, with one-minute bars
    (`xbar`) for the selected position. Seen through broker-agent's "Show my
-   positions"; bars are API only. All fills load at the start of a loop.
+   positions"; bars are only in the notebook. All fills load at the start of a loop.
    `live_market_replay.ipynb` shows it on synthetic ticks;
    rerun it if the live code changes, and save its candle chart as `docs/live-candles.png` for the README.
 8. **Operations.** Recover the RDB from the tickerplant log after a crash; save to

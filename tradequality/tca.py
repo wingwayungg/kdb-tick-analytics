@@ -56,11 +56,6 @@ def quotes(day, sym):
     return _q(".tca.quotes")(kx.DateAtom(pd.Timestamp(day).date()), kx.SymbolAtom(sym))
 
 
-def clean(t):
-    """The trades that count towards the benchmark (excluded conditions removed)."""
-    return _q(".tca.clean")(t)
-
-
 def _ticks(t):
     if isinstance(t, pd.DataFrame):
         t = _table(t, ["sym", "time", "bid", "ask", "bsize", "asize"] if "bid" in t
@@ -82,13 +77,6 @@ def symdays():
     """(date, sym) for everything in the open database."""
     r = _q(".tca.symdays")("::").pd()
     return list(zip(pd.to_datetime(r["date"]).dt.strftime("%Y-%m-%d"), r["sym"].astype(str)))
-
-
-def compare(t):
-    """VWAP and volume with and without the excluded sale conditions."""
-    if isinstance(t, pd.DataFrame):
-        t = _table(t, ["sym", "time", "price", "size", "cond"])
-    return _q(".tca.compare")(t).py()
 
 
 def simulate(orders, qt, slices=1, every="1min"):

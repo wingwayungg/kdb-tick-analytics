@@ -38,17 +38,6 @@
   exec size wavg price from t where sym=s,time within (st;et)
   }
 
-/ whole-table VWAP before and after removing the excluded conditions
-.tca.compare:{[t]
-  g:.tca.good t`cond;
-  c:select from t where cond in g;
-  `raw`clean`volume`cleanvolume!(
-    exec size wavg price from t;
-    exec size wavg price from c;
-    exec sum size from t;
-    exec sum size from c)
-  }
-
 / Score each order. Positive slippage is always a cost.
 /   o: orderid sym side(buy|sell) qty arrival    f: orderid time price size
 /   t: sym time price size cond                  qt: sym time bid ask
